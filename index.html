@@ -1790,7 +1790,7 @@ const PROD_SEQ = [['record', .22], ['dance', .45], ['fitting', .64], ['shoot', .
  * scene = ฉากภายในแบบ HD-2D ของ ART.stage  fn = ฟังก์ชันที่ปลดล็อก
  * ================================================================== */
 const FLOOR_W = 4;
-const FLOORS = [ { cost: 0, rank: 1 }, { cost: 90000, rank: 1 }, { cost: 260000, rank: 2 }, { cost: 520000, rank: 3 }, { cost: 980000, rank: 4 }, { cost: 1800000, rank: 5 } ];
+const FLOORS = [ { cost: 0, rank: 1 }, { cost: 90000, rank: 1 }, { cost: 260000, rank: 2 }, { cost: 520000, rank: 3 }, { cost: 980000, rank: 4 }, { cost: 1800000, rank: 5 }, { cost: 2200000, rank: 5 }, { cost: 2600000, rank: 5 }, { cost: 3000000, rank: 5 }, { cost: 3500000, rank: 5 }, { cost: 4000000, rank: 5 }, { cost: 4500000, rank: 5 } ];
 const HQ_ROOMS = [
   { id: 'office', n: 'ห้องผู้บริหาร', w: 1, base: true, cost: [0, 140000, 420000], rent: [0, 6000, 14000], rank: 1, roles: [], scene: 'st_meeting', d: 'โต๊ะของเรา ป้ายชื่อค่าย และกองบิล', up: ['ทำบัญชี เซ็นสัญญา ตั้งวง', 'ดูงานล่วงหน้าได้มากขึ้น 1 งาน', 'ค่าใช้จ่ายห้องทั้งตึกลด 10%'] },
   { id: 'dorm', n: 'หอพักเด็ก', w: 1, base: true, cost: [0, 120000, 340000], rent: [0, 5000, 12000], rank: 1, roles: [], scene: 'in_dorm', d: 'เตียงสองชั้น รองเท้ากองหน้าประตู', up: ['ที่นอนของเด็กทุกคน', 'พักแล้วแรงเพิ่มอีก 4', 'พักแล้วแรงเพิ่มอีก 8 ใจเพิ่ม 2'] },
@@ -1822,7 +1822,26 @@ const RANKS = [
   { n: 'ข้ามทะเล ent.', fans: 480000, m: 76, r: 1700, h: 84, c: '#ff6a6a', d: 'อีเมลครึ่งหนึ่งเป็นภาษาที่ต้องให้เลขาช่วยอ่าน' },
   { n: 'ตำนาน ent.', fans: 700000, m: 82, r: 2300, h: 88, c: '#fff0a8', d: 'ค่ายอื่นเริ่มเล่าเรื่องของเราให้เด็กใหม่ฟัง' }
 ];
-const ROOM = Object.fromEntries(HQ_ROOMS.map(r => [r.id, r]));
+/* ห้องซื้อซ้ำได้: ห้องที่สองขึ้นไปใช้รหัส studio~2 studio~3 …  ROOM[รหัส] ได้ข้อมูลห้องแม่เสมอ */
+const roomBase = id => String(id).split('~')[0], roomNo = id => +String(id).split('~')[1] || 1;
+const ROOM = new Proxy(Object.fromEntries(HQ_ROOMS.map(r => [r.id, r])), { get: (o, k) => typeof k === 'string' ? o[k] || o[k.split('~')[0]] : o[k] });
+const roomName = id => ROOM[id].n + (roomNo(id) > 1 ? ' ' + roomNo(id) : '');
+/* ผลของห้องเสริม ห้องแรกๆ แรงสุด แล้วค่อยๆ เบาลง */
+const ROOM_CAP = { dorm: [6, 7, 8], practice: [6, 8, 10], studio: [1, 1, 1], dressing: [6, 8, 10], nurse: [2, 3, 4], lounge: [6, 8, 10] };
+const CAP_TX = {
+  dorm: ['เตียง', 'ที่วางเตียง', 'เตียงเต็มทุกหอแล้ว ถ้าจะรับเด็กเพิ่มต้องสร้างหอพักอีกห้อง'], practice: ['คน', 'ซ้อมวันนี้', 'คนที่เกินต้องรอคิวหน้ากระจก วันนั้นเก่งขึ้นแค่ครึ่งเดียว สลับกันรอทุกวัน'],
+  studio: ['งาน', 'งานที่อัดพร้อมกัน', 'เพลงกับอัลบั้มแย่งคิวกัน คะแนนทั้งคู่ลดวันละนิด สูงสุด 5'], dressing: ['คน', 'คนที่แต่งตัวพร้อมกัน', 'ทีมใหญ่กว่าที่นั่งหน้ากระจก คะแนนลุคลด 4'],
+  nurse: ['คน', 'คนเจ็บที่ดูแลได้', 'คนที่ไม่มีเตียงจะหายช้ากว่า'], lounge: ['คน', 'ที่นั่งวันอาทิตย์', 'ใจที่เพิ่มวันอาทิตย์ให้คนที่เหนื่อยใจที่สุดก่อน ที่เหลือยืนรอ']
+};
+const DUP_TX = {
+  office: ['ค่าดูแลห้องทั้งตึกลดลงอีก', 'โต๊ะประชุมที่ไม่มีใครกล้านั่งหัวโต๊ะ'], dorm: ['วางเตียงเพิ่มได้อีก 6 เตียง แถมให้ 1 เตียง พักแล้วแรงขึ้นเพิ่ม', 'ห้องนี้ตกลงกันว่าไฟปิดห้าทุ่ม ไม่มีใครทำตาม'],
+  practice: ['ซ้อมพร้อมกันได้อีก 6 คน และทุกอย่างโตเร็วขึ้นอีก', 'กระจกบานใหม่ยังไม่มีใครเขียนชื่อ'], studio: ['อัดเพลงกับอัลบั้มพร้อมกันได้ คะแนนเพลงสูงขึ้นอีก', 'ไมค์ตัวนี้ยังไม่เคยได้ยินใครร้องไห้'],
+  dressing: ['แต่งตัวพร้อมกันได้อีก 6 คน คะแนนลุคสูงขึ้นอีก', 'ราวผ้าราวที่สี่ ชุดเริ่มมีที่หายใจ'], nurse: ['ดูแลคนเจ็บพร้อมกันได้อีก 2 คน', 'เตียงสำรองที่ทุกคนหวังว่าจะว่าง'],
+  sec: ['ได้ Capital เพิ่มทุกสิ้นเดือน', 'โทรศัพท์อีกสองเครื่อง ดังไม่พร้อมกันสักที'], deal: ['งานห้างและต่างจังหวัดรอเราได้เพิ่มอีก 1 งาน', 'นามบัตรกองใหม่ ยังตัดขอบไม่ตรง'],
+  mgr: ['มีงานให้เลือกเพิ่มอีก 1 งานต่อสัปดาห์', 'กระดานคิวงานแผ่นที่สอง เพราะแผ่นแรกเขียนทับจนอ่านไม่ออก'], content: ['ทำคอนเทนต์ได้เพิ่มอีก 1 ชิ้นต่อสัปดาห์', 'ฉากหลังสีใหม่ที่เถียงกันอยู่สามวัน'],
+  ar: ['ออดิชันใช้ Capital น้อยลงอีก', 'ผนังรูปเด็กลามมาถึงห้องนี้แล้ว'], mkt: ['ค่าโปรโมตถูกลงอีก', 'กราฟเยอะขึ้น คนเข้าใจเท่าเดิม'], mv: ['คะแนนเอ็มวีสูงขึ้นอีก', 'ดวงจันทร์กระดาษดวงที่สอง'],
+  lounge: ['นั่งพักวันอาทิตย์ได้อีก 6 คน ใจเพิ่มมากขึ้น', 'บีนแบ็กตัวใหม่ ตัวเก่าก็ยังแย่งกันอยู่'], security: ['ตามหลักฐานได้ไวขึ้นอีก', 'จออีกเก้าช่อง เห็นแมวทุกตัวในซอย'], trophy: ['งานจ้างจ่ายเพิ่มอีก', 'ตู้ว่างที่รอถ้วยใบถัดไป'], theater: ['โชว์วันเสาร์ขายบัตรได้เพิ่มครึ่งหนึ่ง', 'อีกสองร้อยเก้าอี้ คราวนี้สีน้ำเงิน']
+};
 const ROLE_ROOM = {}; HQ_ROOMS.forEach(r => r.roles.forEach(x => ROLE_ROOM[x] = r.id));
 /* ==================================================================
  * คลังแฟนคลับ: รูปแบบคอนเทนต์ แคปชัน คอมเมนต์ ไลฟ์ เรือ บ้านเบส ขาประจำ และดราม่า
@@ -3342,12 +3361,14 @@ const BART = (() => {
     }
   };
   /* ==================== ประกอบตึก ==================== */
-  const SLAB = 12, PH = RH + SLAB, TOP = 156, NFL = () => (typeof FLOORS !== 'undefined' ? FLOORS.length : 6), WW = 352, RX = 34, EX = 6, GND = TOP + 6 * PH, WH = GND + 140;
+  const SLAB = 12, PH = RH + SLAB, TOP = 156, WW = 352, RX = 34, EX = 6; let NFv = 6, GND = TOP + 6 * PH, WH = GND + 140; const NFL = () => NFv, bid = id => String(id).split('~')[0], bno = id => +String(id).split('~')[1] || 1;
+  /* ตึกสูงขึ้นตามชั้นที่เช่า: เห็นหกชั้นเป็นอย่างน้อย และเห็นชั้นถัดไปที่เช่าได้หนึ่งชั้น */
+  function setFloors(n) { const m = Math.max(6, Math.min(typeof FLOORS !== 'undefined' ? FLOORS.length : 6, n + 1)); if (m === NFv) return; NFv = m; GND = TOP + m * PH; WH = GND + 140; world.h = WH; world.gnd = GND; shellC = null; shellK = ''; }
   const fy = f => TOP + (NFL() - 1 - f) * PH, sx_ = x => RX + 2 + x * SW, rw = w => w * SW - 4, DEF = id => (typeof ROOM !== 'undefined' && ROOM[id]) || { w: 1 };
   const SHORT = { office: 'ผู้บริหาร', dorm: 'หอพัก', practice: 'ห้องซ้อม', studio: 'ห้องอัดเสียง', dressing: 'แต่งตัว', nurse: 'พยาบาล', sec: 'เลขา', mgr: 'ผู้จัดการ', deal: 'ดีลงาน', content: 'คอนเทนต์', ar: 'A&R', mkt: 'การตลาด', mv: 'ภาพและเอ็มวี', lounge: 'พักผ่อน', security: 'ปลอดภัย', trophy: 'เกียรติยศ', theater: 'โรงละครค่าย' };
   const roomC = new Map();
   function roomArt(id, lv) {
-    const key = id + lv; let r = roomC.get(key); if (r) return r; const w = rw(DEF(id).w), back = mk(w, RH), front = mk(w, RH), o = G; AN = []; AF = []; LT = []; PN = []; G = back.getContext('2d'); FG = front.getContext('2d');
+    id = bid(id); const key = id + lv; let r = roomC.get(key); if (r) return r; const w = rw(DEF(id).w), back = mk(w, RH), front = mk(w, RH), o = G; AN = []; AF = []; LT = []; PN = []; G = back.getContext('2d'); FG = front.getContext('2d');
     const spots = ART_ROOM[id](w, lv), amb = lv === 1 ? [.64, .58, .66] : lv === 2 ? [.68, .62, .74] : [.62, .56, .74]; light(back, amb, LT); light(front, amb.map(v => v + .1), LT); /* ขอบมืดมุมห้อง */
     G = back.getContext('2d'); D(0, 0, 3, RH, '#1a0d2b', 3); D(w - 3, 0, 3, RH, '#1a0d2b', 3); G = o; r = { back, front, an: AN, af: AF, pn: PN, spots, w }; roomC.set(key, r); return r;
   }
@@ -3370,7 +3391,7 @@ const BART = (() => {
   function pane(x, y, w, h, T, t) { const n = 6; for (let i = 0; i < n; i++) R(x, y + h * i / n, w, Math.ceil(h / n), mix(T.hi, T.lo, i / (n - 1))); const c = mix(mix('#7a5aa8', T.lo, .4), '#1c1448', T.n * .7); let X = 0; for (let i = 0; X < w; i++) { const bw = 3 + (i * 5 + x) % 4, bh = h * (.22 + ((i * 7 + x) % 5) * .09); R(x + X, y + h - bh, Math.min(bw, w - X), bh, c); if (T.n > .4) { R(x + X + 1, y + h - bh + 2, 1, 1, '#ffd890'); if (i % 2) R(x + X + 1, y + h - bh + 5, 1, 1, '#ff9ad0'); } X += bw; } G.globalAlpha = .25; L(x + 1, y + h * .7, x + w * .6, y + 1, '#ffffff', 1); G.globalAlpha = 1; }
   /* ---------- เปลือกตึก ---------- */
   const PLS = '#d898b8', PL2 = '#b87aa8', MINT = '#5ad8bc';
-  let shellC = null, shellK = '';
+  let shellC = null, shellK = ''; const world = { w: WW, h: WH, top: TOP, gnd: GND, ph: PH, rh: RH, sw: SW };
   function facade(floors, rank, ti) {
     const key = floors + '|' + rank + '|' + ti; if (shellK === key) return shellC; const c = shellC || mk(WW, WH), o = G; shellC = c; shellK = key; G = c.getContext('2d'); G.clearRect(0, 0, WW, WH); const T = tod(ti / TS), N = NFL(), r = rng(9), trim = rank > 3 ? '#ffcf60' : rank > 1 ? MINT : '#8ab8b0';
     /* เสา ช่องลิฟต์ พื้นแต่ละชั้น */
@@ -3439,7 +3460,7 @@ const BART = (() => {
   function seat(rm, art) {
     const sig = rm.people || (rm.people = []); if (rm._seat && rm._sig === sig && rm._art === art) return rm; const S_ = art.spots.s.slice(), K = art.spots.k.slice(), out = [], booth = []; 
     sig.forEach((p, i) => { const pool = p.kind === 'kid' ? (K.length ? K : S_) : (S_.length ? S_ : K), q = pool.shift(); if (!q) return; let [x, y, ps, fl] = q; const b = ps === '*b', free = ps === '*'; if (free) ps = KP[p.pose] || 'dance'; if (b) ps = p.pose === 'rap' ? 'rap' : 'sing'; if (ps === '*c') ps = CPOSE[i % 4]; if (ps === 'idle' && p.pose && p.kind === 'kid' && p.pose === 'sad') ps = 'sad'; const o = { ...p, lx: x, ly: y, ps, fl: !!fl, seed: hash((p.n || '') + i) % 97, nb: b, st_: free }; if (ps === 'idle' || ps === 'read' && p.kind !== 'kid') o.wander = x > art.w / 2 ? -12 : 12; if (ps === 'sleep' || ps === 'work' || ps === 'console') o.wander = 0; (b ? booth : out).push(o); });
-    const ds = out.filter(o => o.st_); if (ds.length > 1) { const lo = rm.id === 'theater' ? 62 : rm.id === 'mv' ? 50 : 46, hi = rm.id === 'theater' ? 154 : rm.id === 'mv' ? 106 : 120, n = ds.length, sp = Math.min(27, (hi - lo) / (n - 1)); ds.forEach((o, i) => { o.lx = Math.round((lo + hi) / 2 + (i - (n - 1) / 2) * sp); o.ly += rm.id === 'theater' ? 0 : n > 3 ? (i % 2 ? -1 : 2) : 0; }); }
+    const ds = out.filter(o => o.st_); if (ds.length > 1) { const lo = bid(rm.id) === 'theater' ? 62 : bid(rm.id) === 'mv' ? 50 : 46, hi = bid(rm.id) === 'theater' ? 154 : bid(rm.id) === 'mv' ? 106 : 120, n = ds.length, sp = Math.min(27, (hi - lo) / (n - 1)); ds.forEach((o, i) => { o.lx = Math.round((lo + hi) / 2 + (i - (n - 1) / 2) * sp); o.ly += bid(rm.id) === 'theater' ? 0 : n > 3 ? (i % 2 ? -1 : 2) : 0; }); }
     out.sort((a, b) => a.ly - b.ly); rm._seat = out; rm._booth = booth; rm._sig = sig; rm._art = art; return rm;
   }
   function drawRoomAt(rm, x, y, t, C) {
@@ -3476,7 +3497,7 @@ const BART = (() => {
     /* ห้อง */
     let budget = 3; const occ = {}; o.rooms.forEach(r => { for (let i = 0; i < DEF(r.id).w; i++) occ[r.f + '_' + (r.x + i)] = r; });
     for (let f = 0; f < o.floors; f++) { const y = fy(f); if (!vis(y - SLAB, PH)) continue; for (let x = 0; x < 4; x++) if (!occ[f + '_' + x]) emptySlot(f, x, y, t, C, o.move); }
-    o.rooms.forEach(r => { const y = fy(r.f); if (r.f < 0 || !vis(y - SLAB, PH + 20)) return; const X = sx_(r.x), w = rw(DEF(r.id).w); if (!roomC.has(r.id + r.lv)) { if (budget-- <= 0) { R(X, y, w, RH, '#3a2c50'); return; } }
+    o.rooms.forEach(r => { const y = fy(r.f); if (r.f < 0 || !vis(y - SLAB, PH + 20)) return; const X = sx_(r.x), w = rw(DEF(r.id).w); if (!roomC.has(bid(r.id) + r.lv)) { if (budget-- <= 0) { R(X, y, w, RH, '#3a2c50'); return; } }
       const fx = o.fx && o.fx.id === r.id ? (t - o.fx.t0) : 1e9; if (fx < 1500) { workers(X, y, w, t, fx); } else { const b = fx < 2100 ? Math.sin((fx - 1500) / 600 * 3.14) * 5 : 0; if (b) { G.save(); G.translate(X + w / 2, y + RH); G.scale(1 + b * .006, 1 - b * .02); G.translate(-X - w / 2, -y - RH); drawRoomAt(r, X, y, t, C); G.restore(); } else drawRoomAt(r, X, y, t, C); }
       if (fx < 2600) dust(X, y, w, t, fx); if (o.move && o.move.id) { const same = r.id !== o.move.id && DEF(r.id).w === DEF(o.move.id).w; G.globalAlpha = r.id === o.move.id ? .25 + .2 * Math.sin(t / 200) : same ? .2 : .55; R(X, y, w, RH, r.id === o.move.id ? '#ffc23d' : same ? '#4df0cc' : '#1a0d2b'); G.globalAlpha = 1; }
       if (o.sel === r.id) { const c = '#ffc23d'; R(X - 1, y - 1, w + 2, 1, c); R(X - 1, y + RH, w + 2, 1, c); R(X - 1, y, 1, RH, c); R(X + w, y, 1, RH, c); } if (fx > 1500) texts.push(['room', r, X, y, w]); else texts.push(['busy', r, X, y, w]); });
@@ -3485,7 +3506,7 @@ const BART = (() => {
     if (rain) { G.globalAlpha = .55; for (let i = 0; i < W * H / 1500; i++) { const x = (i * 73.7 + t * .06) % (W + 30) - 10, y = (i * 131.3 + t * .42) % (H + 20) - 10; const wx = x - ox, wy = y + cy; if (wx > 2 && wx < WW - 2 && wy > TOP - 12 && wy < GND) continue; L(x, y, x - 1, y + 5, '#c8dcff'); } G.globalAlpha = 1; } if (fly && n > .5) for (let i = 0; i < 16; i++) { const x = (i * 41 + Math.sin(t / 1900 + i) * 14 + W) % W, y = GND - cy - 20 + (i * 17) % 50 + Math.sin(t / 1300 + i * 2) * 8, k = .5 + .5 * Math.sin(t / 420 + i * 1.7); G.globalAlpha = k; R(x, y, 2, 2, '#e8ff8a'); G.globalAlpha = k * .3; R(x - 1, y - 1, 4, 4, '#c8ff5a'); G.globalAlpha = 1; } if (!rain && !fly && n < .4) for (let i = 0; i < 10; i++) { const k = (t / 9000 + i * .137) % 1, x = (i * 57 + k * 90 + Math.sin(k * 12 + i) * 8) % W; R(x, k * H, 2, 1, '#ffb0d0'); }
     /* ขยายจำนวนเต็ม แล้วทับด้วยหน้าและตัวหนังสือคมๆ */
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.imageSmoothingEnabled = false; g.drawImage(art, 0, 0, W * K, H * K); if (vis(0, TOP)) sign(g, K, ox, -cy, o, t, n);
-    texts.forEach(a => { if (a[0] === 'rent') { const y = a[2] - cy; const sw = Math.sin(t / 900) * .6; label(g, K, o.rentText || 'แตะเพื่อเช่าชั้นนี้', ox + RX + 156, y + 30 + sw, o.big ? 9 : 11, '#3a1430', { bg: '#ffc23d', b: '#7a3a10', p: 6 }); return; } const [, r, X, y, w] = a, x = ox + X, Y = y - cy; const nm = SHORT[r.id] || r.id, z = o.big ? 7 : 8.4, lw = label(g, K, nm, x + 1, Y + RH + 6, z, '#fff0d8', { al: 'l', p: 1.5 }); if (a[0] === 'busy') return; for (let i = 0; i < 3; i++) { const q = x + lw + 3 + i * 5; g.fillStyle = i < r.lv ? '#ffc23d' : '#2a1838'; g.beginPath(); g.moveTo((q + 2) * K, (Y + RH + 4) * K); g.lineTo((q + 4) * K, (Y + RH + 6) * K); g.lineTo((q + 2) * K, (Y + RH + 8) * K); g.lineTo(q * K, (Y + RH + 6) * K); g.fill(); }
+    texts.forEach(a => { if (a[0] === 'rent') { const y = a[2] - cy; const sw = Math.sin(t / 900) * .6; label(g, K, o.rentText || 'แตะเพื่อเช่าชั้นนี้', ox + RX + 156, y + 30 + sw, o.big ? 9 : 11, '#3a1430', { bg: '#ffc23d', b: '#7a3a10', p: 6 }); return; } const [, r, X, y, w] = a, x = ox + X, Y = y - cy; const nm = (SHORT[bid(r.id)] || r.id) + (bno(r.id) > 1 ? ' ' + bno(r.id) : ''), z = o.big ? 7 : 8.4, lw = label(g, K, nm, x + 1, Y + RH + 6, z, '#fff0d8', { al: 'l', p: 1.5 }); if (a[0] === 'busy') return; for (let i = 0; i < 3; i++) { const q = x + lw + 3 + i * 5; g.fillStyle = i < r.lv ? '#ffc23d' : '#2a1838'; g.beginPath(); g.moveTo((q + 2) * K, (Y + RH + 4) * K); g.lineTo((q + 4) * K, (Y + RH + 6) * K); g.lineTo((q + 2) * K, (Y + RH + 8) * K); g.lineTo(q * K, (Y + RH + 6) * K); g.fill(); }
       const L_ = (r._booth || []).concat(r._seat || []).filter(p => p.look), mx = Math.floor((w + 2) / 24), sh_ = L_.slice(0, L_.length > mx ? mx : mx).sort((p, q) => p.lx - q.lx); let pos = sh_.map(p => Math.max(12, Math.min(w - 12, p.lx))); for (let k = 0; k < 4; k++) for (let i = 1; i < pos.length; i++) { const d = 24 - (pos[i] - pos[i - 1]); if (d > 0) { pos[i] += d / 2; pos[i - 1] -= d / 2; } } pos = pos.map((v, i) => Math.max(12 + i * 24, Math.min(w - 12 - (pos.length - 1 - i) * 24, v))); sh_.forEach((p, i) => bubble(g, K, x + pos[i], Y + 1.5 + Math.sin(t / 700 + i * 1.9 + X) * .8, p)); if ((r.people || []).length > sh_.length) label(g, K, '+' + (r.people.length - sh_.length), x + w - 2, Y + 18, 7, '#3a1430', { al: 'r', bg: '#ffe0a0', p: 2 });
       if (r.alert && ALC[r.alert]) { const [b, c] = ALC[r.alert], X_ = x + w - 9, Y_ = Y + 22 - Math.abs(Math.sin(t / 260)) * 4; label(g, K, r.alert, X_, Y_, 10, c, { bg: b, b: '#ffffff', p: 4 }); } });
   }
@@ -3493,7 +3514,7 @@ const BART = (() => {
   function dust(X, y, w, t, fx) { const k = fx / 2600; for (let i = 0; i < 26; i++) { const a = i * 2.4, u = (k * 1.6 + i * .031) % 1, r = 3 + (i % 4) + u * 4, x = X + w / 2 + Math.cos(a) * (w * .3 + u * w * .32), yy = y + RH - 6 + Math.sin(a) * 9 - u * (16 + i % 5 * 5); G.globalAlpha = Math.max(0, .75 * (1 - k)); O(x, yy, r | 0, r | 0, i % 3 ? '#f0e0f0' : '#d8c0dc'); G.globalAlpha = 1; } if (fx > 1500) for (let i = 0; i < 18; i++) { const u = (fx - 1500) / 1100, a = i * .349, x = X + w / 2 + Math.cos(a) * u * w * .6, yy = y + RH / 2 + Math.sin(a) * u * 50; G.globalAlpha = 1 - u; R(x - 1, yy, 3, 1, NEON[i % 7]); R(x, yy - 1, 1, 3, NEON[i % 7]); G.globalAlpha = 1; } }
   /* ลิฟต์: จอดชั้นที่มีจริง มีคนขึ้นลง */
   function lift(o, t, n) { const P = 6400, i = Math.floor(t / P), k = (t % P) / P, N = Math.max(1, o.floors), at = j => hash('l' + j) % (N + (o.floors > 1 ? 0 : 1)) % N, a = at(i), b = at(i + 1), e = k < .45 ? 0 : k > .9 ? 1 : (z => z * z * (3 - 2 * z))((k - .45) / .45), y0 = fy(a) + (fy(b) - fy(a)) * e, X = EX + 5, open = k < .4 ? Math.min(1, Math.min(k, .4 - k) * 14) : 0, y = Math.round(y0) + 24; const topY = fy(NFL() - 1); L(X + 5, topY, X + 5, y, '#6a6090'); L(X + 11, topY, X + 11, y, '#6a6090'); R(X - 1, y - 3, 19, 3, '#8a84a8'); R(X - 1, y, 19, 60, '#c8c0dc'); R(X, y + 1, 17, 57, '#fff0c8'); D(X, y + 40, 17, 18, '#f0d8a8', 3); R(X, y + 1, 17, 2, '#ffffff'); R(X + 1, y + 34, 15, 1, '#b89a6a'); const who = (o.lifters || [])[i % Math.max(1, (o.lifters || []).length)] || crowd(i % 9); G.save(); G.beginPath(); G.rect(X, y, 17, 58); G.clip(); blit(who, 'idle', t / 420 | 0, X + 8, y + 57); const d = Math.round(8 * (1 - open)); G.globalAlpha = .55; R(X, y, d, 58, '#8ad8e8'); R(X + 17 - d, y, d, 58, '#8ad8e8'); G.globalAlpha = 1; R(X + d - 1, y, 1, 58, '#5a6a9a'); R(X + 17 - d, y, 1, 58, '#5a6a9a'); G.restore(); R(X - 1, y + 58, 19, 3, '#6a6488');
-    for (let f = 0; f < o.floors; f++) { const Y = fy(f) - 8, up = b > a, cur = Math.round(a + (b - a) * e); const c = cur === f ? '#ffc23d' : '#ff5a7a'; const D7 = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001', '111100111001111', '111100111101111'][Math.min(6, cur + 1)]; for (let q = 0; q < 15; q++) if (D7[q] === '1') R(EX + 9 + q % 3, Y + (q / 3 | 0), 1, 1, c); if (e > 0 && e < 1) { const z = (t / 200 | 0) % 3; R(EX + 15, Y + (up ? 4 - z : z), 1, 1, c); R(EX + 14, Y + (up ? 4 - z : z) + (up ? 1 : -1), 3, 1, c); } } }
+    for (let f = 0; f < o.floors; f++) { const Y = fy(f) - 8, up = b > a, cur = Math.round(a + (b - a) * e); const c = cur === f ? '#ffc23d' : '#ff5a7a'; const D7 = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001', '111100111001111', '111100111101111', '111001001001001', '111101111101111', '111101111001111'][Math.min(9, cur + 1)]; for (let q = 0; q < 15; q++) if (D7[q] === '1') R(EX + 9 + q % 3, Y + (q / 3 | 0), 1, 1, c); if (e > 0 && e < 1) { const z = (t / 200 | 0) % 3; R(EX + 15, Y + (up ? 4 - z : z), 1, 1, c); R(EX + 14, Y + (up ? 4 - z : z) + (up ? 1 : -1), 3, 1, c); } } }
   function roofLive(t, n, o) { const b = TOP - SLAB - 9; /* แมว */ const X = 254 + 26, f = t / 1000, wag = Math.sin(f * 2.2) * 3; const cx = 300, bl = (t / 3200) % 1 < .04; O(cx, b - 4, 5, 3, '#ffa040'); R(cx - 3, b - 2, 2, 2, '#ffa040'); R(cx + 2, b - 2, 2, 2, '#ffa040'); O(cx - 6, b - 8, 3, 3, '#ffa040'); R(cx - 9, b - 12, 2, 2, '#ffa040'); R(cx - 5, b - 12, 2, 2, '#ffa040'); R(cx - 8, b - 8, 1, bl ? 0 : 1, '#2a1424'); R(cx - 6, b - 8, 1, bl ? 0 : 1, '#2a1424'); R(cx - 7, b - 6, 1, 1, '#ff7a9a'); R(cx - 1, b - 7, 1, 3, '#e07a20'); R(cx + 2, b - 6, 1, 3, '#e07a20'); L(cx + 5, b - 4, cx + 9, b - 8, '#ffa040', 2); L(cx + 9, b - 8, cx + 9 + wag * .6, b - 13, '#ffa040', 2);
     if ((t / 800 | 0) % 2) { R(306, b - 59, 1, 2, '#ff4a5a'); G.globalAlpha = .35; O(306, b - 58, 3, 3, '#ff4a5a'); G.globalAlpha = 1; } for (let i = 0; i < 3; i++) { const k = (t / 2600 + i / 3) % 1; G.globalAlpha = .5 * (1 - k); O(329 + Math.sin(k * 7 + i) * 3, b - 30 - k * 18, 1, 1, '#e8e0f0'); } G.globalAlpha = 1; for (let i = 0; i < 6; i++) R(320 + i * 3, b - 12, 1, 1, (t / 300 + i | 0) % 3 ? '#ffb040' : '#fff0a0');
     /* ไฟราวดาดฟ้า */ for (let x = 6; x < WW - 6; x += 1) { const y = b - 3 + Math.abs(Math.sin(x / 32 * 3.14)) * 5; if (x % 8 === 0) { const on = (t / 700 + x) % 5 < 3.6; R(x, y + 1, 2, 2, on ? NEON[(x / 8 | 0) % 7] : '#5a4468'); if (on && n > .4) { G.globalAlpha = .22; O(x, y + 2, 3, 3, NEON[(x / 8 | 0) % 7]); G.globalAlpha = 1; } } } }
@@ -3517,7 +3538,7 @@ const BART = (() => {
   function hit(x, y, W, o) { const wx = x + o.cam.x - offX(W), wy = y + o.cam.y; if (wy < TOP - SLAB) return { roof: 1 }; if (wy >= GND) return { street: 1 }; const f = NFL() - 1 - Math.floor((wy - TOP + SLAB * .35) / PH), sx = Math.floor((wx - RX) / SW); if (f < 0 || f >= NFL()) return {}; if (wx < RX) return { lift: f }; if (f >= o.floors) return { floor: f }; if (sx < 0 || sx > 3) return {}; const r = o.rooms.find(q => q.f === f && sx >= q.x && sx < q.x + DEF(q.id).w); return r ? { room: r.id, f, x: r.x } : { slot: { f, x: sx } }; }
   function roomPic(cv, id, lv, t = 1200, people) { const w = rw(DEF(id).w), k = cv.dataset && +cv.dataset.k || 1; if (cv.width !== w) cv.width = w; if (cv.height !== RH) cv.height = RH; const o = G; G = cv.getContext('2d'); drawRoomAt({ id, lv, people: people || [] }, 0, 0, t, { T: tod(.45), frac: .45 }); G = o; }
   const rect = (r, W, o) => ({ x: offX(W) - o.cam.x + sx_(r.x), y: fy(r.f) - o.cam.y, w: rw(DEF(r.id).w), h: RH });
-  return { building, roomPic, hit, rect, sprite, NF, fy, short: SHORT, world: { w: WW, h: WH, top: TOP, gnd: GND, ph: PH, rh: RH, sw: SW }, _: { roomArt, roomC, tod } };
+  return { building, roomPic, hit, rect, sprite, NF, fy, short: SHORT, world, setFloors, _: { roomArt, roomC, tod } };
 })();
 /* ==================================================================
  * ย่าน Debut District: ค่ายอื่น เจ้าของค่าย ศิลปิน และทุกวิธีที่เขามากระทบเรา
@@ -6100,7 +6121,7 @@ const AIMS = [
   { id: 'lab', n: 'ฤดูของคนขี้สงสัย', d: 'วิจัยสำเร็จ {to} เรื่อง', who: 'joy', c: '#8fe9ff', ok: () => !flLock('res'), b: () => resSum(), to: (b, l) => b + [4, 6, 9][l], now: () => resSum(), u: 'เรื่อง', go: () => ['ไปโต๊ะวิจัย', 'resOpen', ''], say: 'ทุกตำแหน่งที่จ้างวิจัยพร้อมกันได้คนละเรื่อง' },
   { id: 'map', n: 'ปักหมุดให้ไกลกว่าเดิม', d: 'คนทั้งประเทศรู้จักเรา {to}%', who: 'som', c: '#5fd0a0', ok: () => S.day > 60, b: () => Math.round(natBest() * 10) / 10, to: (b, l) => Math.min(95, Math.round((b * [1.2, 1.35, 1.5][l] + [2, 3, 5][l]) * 10) / 10), now: () => Math.round(natBest() * 10) / 10, u: '%', go: () => ['เปิดแผนที่', 'mapOpen', ''], say: 'งานต่างจังหวัดทำให้จังหวัดนั้นกับรอบๆ สว่างขึ้น' },
   { id: 'hall', n: 'คืนของเราเอง', d: 'จัดคอนเสิร์ตของค่ายหนึ่งครั้ง', who: 'joy', c: '#ff8f5c', ok: () => S.songs.length >= 2, b: () => conS().hist.length * 3, to: b => b + 3, now: g => { const C = conS(); return C.hist.length * 3 >= g.to ? g.to : C.hist.length * 3 + (C.book ? C.book.sale === 0 || S.day >= C.book.date - 14 ? 2 : 1 : 0); }, u: 'ขั้น', go: () => ['วางแผนคอนเสิร์ต', 'concert', ''], say: 'เริ่มจากที่เล็กก่อน จองล่วงหน้าแล้วค่อยขายบัตร' },
-  { id: 'room', n: 'ต่อเติมบ้าน', d: 'เพิ่มห้องหรือขยายห้องรวม {to} ขั้น', who: 'som', c: '#ffb060', ok: () => S.build.rooms.length < 16, b: () => S.build.rooms.reduce((a, r) => a + r.lv, 0), to: (b, l) => b + [2, 3, 4][l], now: () => S.build.rooms.reduce((a, r) => a + r.lv, 0), u: 'ขั้น', go: () => ['ดูห้องที่สร้างได้', 'bldShop', ''], say: 'ขยายห้องที่ใช้บ่อยก่อน ห้องซ้อมกับห้องอัดคุ้มเสมอ' },
+  { id: 'room', n: 'ต่อเติมบ้าน', d: 'เพิ่มห้องหรือขยายห้องรวม {to} ขั้น', who: 'som', c: '#ffb060', ok: () => S.build.rooms.length < 40, b: () => S.build.rooms.reduce((a, r) => a + r.lv, 0), to: (b, l) => b + [2, 3, 4][l], now: () => S.build.rooms.reduce((a, r) => a + r.lv, 0), u: 'ขั้น', go: () => ['ดูห้องที่สร้างได้', 'bldShop', ''], say: 'ขยายห้องที่ใช้บ่อยก่อน ห้องซ้อมกับห้องอัดคุ้มเสมอ' },
   /* เป้าหมายของเด็ก: เจ้าตัวเดินมาขอเอง */
   { id: 'kstar', kid: 1, n: '{k} อยากสว่างกว่านี้', d: '{k} ขึ้นดาวดวงถัดไป', c: '#ffe27a', ok: k => k.star < 3 && k.glow > 20, b: () => 0, to: () => 100, now: g => { const k = kidById(g.kid); return !k ? 0 : k.star > g.x ? 100 : Math.min(99, Math.round(k.glow * .6 + (starQuest(k) ? starQuest(k).l.map(([i, n]) => Math.min(1, starQNow(k, i) / n)).sort((a, b) => b - a).slice(0, starQN(starQuest(k))).reduce((a, v) => a + v, 0) / starQN(starQuest(k)) * 39 : 39))); }, x: k => k.star, u: '%', go: () => ['ดูบททดสอบ', 'skyFrom', 'kid'], say: 'ทำบททดสอบให้ผ่าน แล้วเลี้ยงแสงให้เต็ม', line: '“ขอโอกาสสักฤดูได้ไหม ถ้าไม่ได้ก็จะไม่ถามอีก”' },
   { id: 'kfans', kid: 1, n: '{k} อยากมีคนเรียกชื่อ', d: 'แฟนของ {k} ครบ {to} คน', c: '#ff7ab0', ok: () => 1, b: k => Math.round(k.fans), to: (b, l) => nice(b * [1.5, 1.8, 2.2][l] + [150, 300, 500][l]), now: g => { const k = kidById(g.kid); return k ? Math.round(k.fans) : 0; }, u: 'คน', go: () => ['หางานให้', 'tab', 'job'], say: 'ให้รับงานเดี่ยว ยืนกลาง หรือปล่อยคลิปกล้องตามคนเดียว', line: '“เมื่อวานมีคนขอถ่ายรูป แล้วเขาเรียกชื่อเพื่อนผิดเป็นเรา”' },
@@ -6723,6 +6744,28 @@ any|ส่งให้เพื่อนที่ไม่คุยกันม�
 `.trim().split('\n').map(l => l.split('|'));
 /* อัลบั้มของค่ายอื่นในรางวัลปลายปี */
 const ALB_RIV = ['ห้องที่ไม่มีหน้าต่าง', 'BLUE HOUR CLUB', 'สมุดหน้าสุดท้าย', 'หมดเวลาแล้วครับ', 'Gravity Lost', 'ปลาในขวดน้ำ', 'ฤดูที่ห้า', 'FAKE SUMMER', 'ลูกโป่งแตกตอนตีสี่', 'บ้านเลขที่ศูนย์', 'Velvet Alarm', 'กลางวันของคนกลางคืน', 'เก็บไว้ในช่องฟรีซ', 'SORRY, WRONG STAR', 'ทฤษฎีของคนขี้แพ้', 'เสียงจากชั้นใต้ดิน'];
+/* ==================================================================
+ * ย้ายวงและยูนิต: คำพูดกับตัวเลข
+ * ================================================================== */
+/* วิธีบอกแฟน: [รหัส, ชื่อปุ่ม, อธิบาย, ผลที่บอกก่อนเลือก] */
+const MV_HOW = [
+  ['open', 'ตั้งโต๊ะแถลง ให้ทั้งสองวงนั่งด้วยกัน', 'ไมค์สี่ตัว น้ำสี่ขวด ไม่มีใครกล้าเปิดขวดก่อน', 'จ่าย 30,000 · แฟนตามไปเกือบหมด · ทุกคนเหนื่อย'],
+  ['self', 'ให้เจ้าตัวเขียนจดหมายเอง', 'กระดาษหนึ่งแผ่น ลบไปแล้วแปดรอบ', 'ไม่เสียเงิน · ถ้าไว้ใจเรา 60 ขึ้นไป แฟนตามไปเยอะ'],
+  ['quiet', 'เปลี่ยนชื่อในหน้าเว็บเงียบๆ', 'ตีสองสิบนาที คิดว่าไม่มีใครเห็น', 'ไม่เสียอะไรวันนี้ · แฟนหายครึ่ง · แอนตี้เพิ่ม']
+];
+const MV_RES = {
+  open: ['มีคนถามว่าเสียใจไหม {a} ตอบว่า “เสียใจค่ะ แต่ตื่นเต้นกว่า” ห้องเงียบไปสองวิ แล้วก็ปรบมือ', 'เพื่อนวงเก่ายื่นแก้วน้ำที่ใช้ด้วยกันมาตลอดให้ {a} บนเวทีแถลง กล้องทุกตัวหันไปที่แก้ว'],
+  self: ['จดหมายของ {a} ยาวแค่หกบรรทัด บรรทัดสุดท้ายเขียนว่า “ยังอยู่ตึกเดิม แค่กดลิฟต์คนละชั้น”', '{a} ลงรูปรองเท้าซ้อมคู่เก่ากับประโยคเดียว “ไปซ้อมห้องข้างๆ นะ” แฟนร้องไห้กันทั้งคืนแล้วเปลี่ยนชื่อแอคตอนเช้า'],
+  quiet: ['มีคนแคปหน้าเว็บทันภายในสี่นาที เช้ามาทุกคนรู้หมดแล้ว ยกเว้นแม่ของ {a}', 'แฟนนับหัวในรูปวงแล้วขาดไปหนึ่ง คอมเมนต์แรกเขียนว่า “{a} อยู่ไหน”']
+};
+const MV_KID = ['“ขอเอาตู้รองเท้าไปด้วยได้ไหม”', '“ท่าเก่ายังจำได้หมดเลยนะ เผื่อวันไหนเขาขาดคน”', '“เรียกชื่อวงผิดไปสามรอบแล้ววันนี้”', '“ตื่นเต้น แต่ปวดท้องด้วย อันไหนก่อนดี”', '“ขอซ้อมคนเดียวก่อนสักคืนนะ พรุ่งนี้ค่อยเจอทุกคน”', '“วงใหม่กินเผ็ดกันหมดเลย เรากินไม่ได้”', '“เพื่อนวงเก่าแปะโน้ตไว้ที่กระเป๋า ยังไม่กล้าเปิด”'];
+const MV_NEW = ['{b} เขยิบให้ที่หนึ่งช่องหน้ากระจก แล้วบอกว่า “ตรงนี้ของเธอ”', '{b} สอนท่าเพลงแรกให้ใหม่หมด ใช้เวลาสี่ชั่วโมงกับมาม่าสองถ้วย', '{b} ถามแค่ว่า “กินข้าวยัง” แล้วทุกอย่างก็ง่ายขึ้น', '{b} กับสมาชิกใหม่ร้องชนกันทุกท่อน จนครูจอยหัวเราะแล้วบอกว่าเพราะดี'];
+/* ชื่อยูนิตที่เสนอ {g} = วงหลัก */
+const UN_NAMES = ['{g} ครึ่งหลัง', 'ห้องข้างๆ', 'AFTER 2AM', 'สองทุ่มครึ่ง', 'LOW BATTERY CLUB', 'คนที่เหลือไปกินข้าว', 'SIDE DOOR', 'ชั้นลอย', 'BLUE HOUR', 'ขอยืมไมค์'];
+const UN_LINE = [
+  { n: 'สายร้องล้วน', d: 'เสียงซ้อนกันจนคนฟังนับไม่ออกว่ามีกี่คน' }, { n: 'สายเต้นล้วน', d: 'พื้นห้องซ้อมสึกเร็วกว่าปกติสองเท่า' },
+  { n: 'สายแรปล้วน', d: 'แย่งกันพูดก่อน แล้วกลายเป็นเพลง' }, { n: 'สายเสน่ห์ล้วน', d: 'กล้องไม่รู้จะโฟกัสใคร เลยโฟกัสหมด' }
+];
 /* ==================================================================
  * ปฏิทินจริงแบบคริสต์ศักราช วันแรกของเกมคือวันจันทร์ที่ 4 มกราคม ค.ศ. 2027
  * ================================================================== */
@@ -10031,6 +10074,7 @@ function monthlyItems() {
     Object.entries(BAL.money.perIdol).forEach(([k, v]) => out.push([k + ' ' + n + ' คน', v * n]));
   }
   Object.keys(S.crew || {}).forEach(r => out.push([JOBROLE[r].short + ' ' + crewOf(r).n, payOf(crewOf(r))]));
+  { const u = groups().filter(g => g.unit).length; if (u) out.push(['ดูแลยูนิต ' + u + ' ยูนิต', u * 6000]); }
   const rr = roomRent(); if (rr) out.push(['ค่าดูแลตึก ' + S.build.rooms.length + ' ห้อง', rr]);
   const fans = Math.round(totalFans() * CFG.overhead);
   if (fans) out.push(['ดูแลฐานแฟน', fans]); { const n = Math.max(0, Math.round((totalFans() - 8000) * 1.25 / 500) * 500); if (n && !S.parking) out.push(['คิว ความปลอดภัย และรถตู้', n]); }
@@ -10038,8 +10082,8 @@ function monthlyItems() {
 }
 const monthlyCost = () => monthlyItems().reduce((a, x) => a + x[1], 0);
 function buyBed() {
-  if (S.beds >= BAL.roster.max || S.money < BAL.roster.bedCost) return false;
-  money(-BAL.roster.bedCost, 'ต่อเตียงหอเพิ่ม'); S.beds++;
+  if (S.beds >= bedMax() || S.money < bedPrice()) return false;
+  money(-bedPrice(), 'ต่อเตียงหอเพิ่ม'); S.beds++;
   return true;
 }
 /* Capital คือทุนในวงการ ได้จากผลงานเท่านั้น ใช้เปิดรอบออดิชัน ไม่มีทางซื้อด้วยเงิน */
@@ -10050,7 +10094,7 @@ function capital(n, why) {
   S.capLog = [{ d: S.day, v: S.capital - before, why: why + (n > 0 && S.capital === CFG.capital.max ? ' (เต็มแล้ว)' : '') }].concat(S.capLog || []).slice(0, 12);
   return S.capital - before;
 }
-const roundCost = scout => S.rounds === 0 ? 0 : -rx('round') - [0, 0, 5, 10][roomLv('ar')] + CFG.capital.cost.round + CFG.capital.cost.step * S.capRounds.filter(d => d > S.day - CFG.capital.cost.window_days).length + (scout ? CFG.capital.cost.scout : 0);
+const roundCost = scout => S.rounds === 0 ? 0 : -rx('round') - [0, 0, 5, 10][roomLv('ar')] - Math.round(dupX('ar') * 3) + CFG.capital.cost.round + CFG.capital.cost.step * S.capRounds.filter(d => d > S.day - CFG.capital.cost.window_days).length + (scout ? CFG.capital.cost.scout : 0);
 /* ก่อนเปิดค่าย: รอบแรกฟรี สปินใหม่ฟรีอีกหนึ่ง ต่อจากนั้นจ่ายเป็นเงิน กี่รอบก็ได้ ไม่แตะ Capital  หลังเปิดค่ายจึงใช้ Capital */
 const SPIN_FEE = 50000, SPIN_KEEP = 200000, spinCost = () => S.started || S.rounds < 2 ? 0 : SPIN_FEE;
 const canRoll = scout => !S.started ? S.kids.length < S.beds && (!spinCost() || S.money - spinCost() >= SPIN_KEEP) : S.capital >= roundCost(scout);
@@ -10185,7 +10229,7 @@ function signKid(c, contract) {
 function trainKid(k, act) {
   const d = dow(S.day);
   if (act === 'rest' || k.leave > 0) {
-    k.en = clamp(k.en + CFG.energy.rest + rx('rest') + [0, 0, 4, 8][roomLv('dorm')]); if (roomLv('dorm') > 2) k.heart = clamp(k.heart + 2); crewDaily(k, true);
+    k.en = clamp(k.en + CFG.energy.rest + rx('rest') + [0, 0, 4, 8][roomLv('dorm')] + dupX('dorm') * 1.5); if (roomLv('dorm') > 2) k.heart = clamp(k.heart + 2); crewDaily(k, true);
     k.heart = clamp(k.heart + (d === 6 ? CFG.mind.sunday : CFG.mind.weekday) + (S.staff.acc === 'b' ? 1 : 0));
     return;
   }
@@ -10194,13 +10238,13 @@ function trainKid(k, act) {
   if (miss) { k.heart = clamp(k.heart + CFG.mind.fail); if (Math.random() < .35) feed(k.n + ' แรงหมด ซ้อมหลุดจังหวะทั้งเซสชัน', 'bad'); return; }
   crewDaily(k, false);
   if (k.en < 15) k.heart = clamp(k.heart - 3);
-  const gain = (i, mult) => {
-    let m = 1;
+  const wait = pracWait().includes(k), gain = (i, mult) => {
+    let m = wait ? .5 : 1;
     if (i === 0) {
-      if (S.staff.vocal === 'b') { m = CFG.train.strict; k.heart = clamp(k.heart + CFG.train.strictMind * 3); }
-      else { m = CFG.train.gentle; k.heart = clamp(k.heart + CFG.train.gentleMind); }
+      if (S.staff.vocal === 'b') { m *= CFG.train.strict; k.heart = clamp(k.heart + CFG.train.strictMind * 3); }
+      else { m *= CFG.train.gentle; k.heart = clamp(k.heart + CFG.train.gentleMind); }
     }
-    m *= coachMult(i) * [1, 1, 1.08, 1.18][roomLv('practice')] * (1 + rx('grow' + i));
+    m *= coachMult(i) * ([1, 1, 1.08, 1.18][roomLv('practice')] + dupX('practice') * .05) * (1 + rx('grow' + i));
     const room = clamp((k.pot[i] - k.s[i]) / CFG.train.div, CFG.train.min, 1);
     k.s[i] = Math.min(k.pot[i], Math.round((k.s[i] + CFG.train.base * mult * m * room * rnd(1.2, .8)) * 100) / 100);
   };
@@ -10221,7 +10265,7 @@ function trainKid(k, act) {
   }
 }
 
-const jobPayMult = () => (1 + rx('pay') + Math.max(0, entLv() - 6) * .04) * (1 + crewStat('mgr', 'deal') / 700) * [1, 1, 1.05, 1.1][roomLv('trophy')];
+const jobPayMult = () => (1 + rx('pay') + Math.max(0, entLv() - 6) * .04) * (1 + crewStat('mgr', 'deal') / 700) * ([1, 1, 1.05, 1.1][roomLv('trophy')] + dupX('trophy') * .03);
 /* ค่าตัวโตตามแฟน พ้นสี่หมื่นคนแล้วโตช้าลง เพราะลูกค้ามีงบจำกัด */
 const jobStar = f => Math.min(CFG.jobX.starCap, 1 + Math.sqrt(Math.min(f, 40000) / CFG.jobX.starDiv) + Math.log2(Math.max(1, f / 40000)) * .5);
 /* งานจ้างเข้ามาตามขนาดค่าย ค่ายเล็กไม่มีใครโทรชวนขึ้นงานใหญ่ พอดังแล้วงานหน้าปากซอยก็เลิกโทร */
@@ -10230,7 +10274,7 @@ let jobFee = (j, T) => { const g = JOB_G[j.n]; return g ? g[3] : T.fee * (.55 + 
 function makeOffers() {
   if (!dealOn()) { S.offers = []; return; }
   const fans = totalFans();
-  const mg = crewOf('mgr'), xtra = Math.max(0, roomLv('mgr') - 1) + (mg && mg.tier > 3 ? 1 : 0) + (roomLv('office') > 1 ? 1 : 0) + rx('offers');
+  const mg = crewOf('mgr'), xtra = Math.max(0, roomLv('mgr') - 1) + (mg && mg.tier > 3 ? 1 : 0) + (roomLv('office') > 1 ? 1 : 0) + rx('offers') + Math.min(4, dupN('mgr'));
   const n = Math.max(2, Math.min(CFG.jobs.max - 1, Math.floor(CFG.jobs.base + Math.log2(1 + fans / CFG.jobs.fanDiv)))) + xtra;
   const typeOf = v => ({ mall: 'mall', school: 'mall', river: 'hire', fair: 'hire', studio: 'hire', fest: 'festival' })[v];
   const tpl = JOBS.map((j, i) => ({ j, i, type: j.ty ? j.ty : j.lead ? j.lead : j.n.includes('โฆษณา') || j.n.includes('เปิดตัว') ? 'brand' : j.n.includes('กีฬาสี') ? 'uni' : typeOf(j.v) }))
@@ -10440,7 +10484,7 @@ function tick() {
     monthlyTrust();
     const G = CFG.capital.gain;
     if (S.kids.length) {
-      if (!S.quitMonth) capital(G.month_no_leave, 'ครบเดือนโดยไม่มีใครจากไป'); if (roomLv('sec') > 2) capital(5, 'ห้องเลขาประสานงานดี'); if (rx('capM')) capital(rx('capM'), 'เส้นสายที่สะสมไว้');
+      if (!S.quitMonth) capital(G.month_no_leave, 'ครบเดือนโดยไม่มีใครจากไป'); if (roomLv('sec') > 2) capital(5, 'ห้องเลขาประสานงานดี'); if (dupN('sec')) capital(Math.round(dupX('sec') * 3), 'ห้องเลขาเพิ่ม รับสายทัน'); if (rx('capM')) capital(rx('capM'), 'เส้นสายที่สะสมไว้');
       if (avg(S.kids.map(k => k.trust)) >= G.trust_threshold) capital(G.month_trust, 'เด็กในค่ายไว้ใจกัน');
     }
     S.quitMonth = false;
@@ -10486,6 +10530,21 @@ function computeEnding(concert) {
  * ตรรกะตึก (ไม่มีส่วนวาด)  S.build = { floors, rooms: [{ id, lv, f, x }] }  f = ชั้นเริ่มที่ 0, x = ช่อง 0–3
  * ================================================================== */
 const freshBuild = () => ({ floors: 1, rooms: [{ id: 'office', lv: 1, f: 0, x: 0 }, { id: 'dorm', lv: 1, f: 0, x: 1 }, { id: 'practice', lv: 1, f: 0, x: 2 }] });
+const roomCopies = id => S.build ? S.build.rooms.filter(r => roomNo(r.id) > 1 && roomBase(r.id) === id) : [];
+const dupN = id => roomCopies(id).length;
+const dupX = id => roomCopies(id).map(r => [1, 1.5, 2][r.lv - 1]).sort((a, b) => b - a).reduce((a, v, i) => a + v * Math.max(.15, [1, .7, .5, .35, .25][i] || 0), 0);
+/* จำนวนที่ห้องรับไหว รวมทุกห้องแบบเดียวกัน  เตียงมีเพดานทั้งค่าย 30 */
+const capOf = id => S.build && ROOM_CAP[id] ? S.build.rooms.filter(r => roomBase(r.id) === id).reduce((a, r) => a + ROOM_CAP[id][r.lv - 1], 0) : Infinity;
+const bedMax = () => Math.min(30, capOf('dorm')), bedPrice = () => BAL.roster.bedCost + Math.max(0, S.beds - 5) * 10000;
+const pracToday = () => S.kids.filter(k => !k.away && k.leave <= 0 && k.plan[dow(S.day)] !== 'rest');
+/* คนที่ต้องรอคิววันนี้ วนไปทุกวันจะได้ไม่ใช่คนเดิม */
+const pracWait = () => { const l = pracToday(), c = capOf('practice'), n = l.length - c; return n > 0 ? l.map((_, i) => l[(i + S.day * n) % l.length]).slice(0, n) : []; };
+const studioJobs = () => (S.project ? 1 : 0) + (S.alb && S.alb.st === 'make' ? 1 : 0);
+function roomUse(id) {
+  if (!ROOM_CAP[id] || !hasRoom(id)) return null; const c = capOf(id), T = CAP_TX[id];
+  const n = { dorm: () => S.beds, practice: () => pracToday().length, studio: studioJobs, dressing: () => S.project ? S.project.team.length : 0, nurse: () => S.kids.filter(k => k.leave > 0 && !k.away).length, lounge: () => S.kids.filter(k => !k.away).length }[id]();
+  return { n, c, u: T[0], t: T[1], x: T[2], over: n > c, full: n >= c };
+}
 const roomOf = id => S.build.rooms.find(r => r.id === id) || null;
 const roomLv = id => { const r = S.build && roomOf(id); return r ? r.lv : 0; };
 const hasRoom = id => roomLv(id) > 0;
@@ -10499,8 +10558,11 @@ const entLv = () => entS().lv;
 function entDay() { const E = entS(), N = RANKS[E.lv]; if (N && S.day > 6 && entOk(N, entP())) { E.lv++; S.rankMax = Math.min(6, E.lv); E.at = S.day; Q({ kind: 'entUp', lv: E.lv }); } if (monthEnd(S.day) && E.lv > 6) capital((E.lv - 6) * 3, 'ชื่อของค่าย'); }
 /* ระดับสำหรับปลดล็อก 1–6 */
 function compRank() { return Math.min(6, entLv()); }
-const roomCost = (id, lv = 1) => ROOM[id].cost[lv - 1];
-const roomRent = () => Math.round(S.build.rooms.reduce((a, r) => a + ROOM[r.id].rent[r.lv - 1], 0) * (roomLv('office') >= 3 ? .9 : 1));
+/* ห้องฐานที่ได้ฟรีตอนเริ่ม ถ้าจะซื้อเพิ่มต้องจ่าย ห้องซ้ำแพงขึ้นห้องละ 30% */
+const dupCost = id => Math.round((ROOM[id].cost[0] || { office: 90000, dorm: 240000, practice: 130000 }[roomBase(id)]) * (1 + .3 * dupN(roomBase(id))) / 1000) * 1000;
+const roomCost = (id, lv = 1) => lv === 1 && hasRoom(roomBase(id)) ? dupCost(id) : ROOM[id].cost[lv - 1];
+const dupRent = r => ROOM[r.id].rent[r.lv - 1] || (roomNo(r.id) > 1 ? 3000 : 0);
+const roomRent = () => Math.round(S.build.rooms.reduce((a, r) => a + dupRent(r), 0) * ((roomLv('office') >= 3 ? .9 : 1) - Math.min(.2, dupX('office') * .05)));
 const upRank = (id, lv) => Math.min(6, ROOM[id].rank + (lv === 2 ? 1 : lv === 3 ? 3 : 0));
 /* ช่องว่างบนชั้น f ที่วางห้องกว้าง w ได้ คืนตำแหน่ง x หรือ -1 */
 function freeSlot(f, w, x0) {
@@ -10512,7 +10574,7 @@ function freeSlot(f, w, x0) {
 }
 /* เหตุผลที่ยังสร้างไม่ได้ คืน '' ถ้าสร้างได้ */
 function whyNoBuild(id, f, x) {
-  const r = ROOM[id]; if (hasRoom(id)) return 'มีแล้ว';
+  const r = ROOM[id];
   if (compRank() < r.rank) return 'ต้องเป็น' + RANKS[r.rank - 1].n;
   if (f != null ? freeSlot(f, r.w, x) < 0 : ![...Array(S.build.floors).keys()].some(i => freeSlot(i, r.w) >= 0)) return 'ที่ไม่พอ ต้องใช้ ' + r.w + ' ช่องติดกัน';
   return S.money < roomCost(id) ? 'เงินไม่พอ' : '';
@@ -10520,13 +10582,18 @@ function whyNoBuild(id, f, x) {
 function buildRoom(id, f, x) {
   if (whyNoBuild(id, f, x)) return false;
   if (f == null) f = [...Array(S.build.floors).keys()].find(i => freeSlot(i, ROOM[id].w) >= 0);
-  const r = { id, lv: 1, f, x: freeSlot(f, ROOM[id].w, x) };
-  money(-roomCost(id), 'สร้าง' + ROOM[id].n); S.build.rooms.push(r); feed(ROOM[id].n + 'เปิดใช้แล้ว ชั้น ' + (f + 1), 'good'); return r;
+  const cost = roomCost(id); if (hasRoom(id)) { let n = 2; while (roomOf(id + '~' + n)) n++; id = id + '~' + n; }
+  const r = { id, lv: 1, f, x: freeSlot(f, ROOM[id].w, x) }; if (roomNo(id) > 1) r.paid = cost;
+  money(-cost, 'สร้าง' + roomName(id)); S.build.rooms.push(r); if (roomNo(id) > 1 && roomBase(id) === 'dorm') S.beds = Math.min(bedMax(), S.beds + 1); feed(roomName(id) + 'เปิดใช้แล้ว ชั้น ' + (f + 1), 'good'); return r;
 }
 function whyNoUp(id) { const r = roomOf(id); if (!r) return 'ยังไม่มีห้อง'; if (r.lv >= 3) return 'สูงสุดแล้ว'; const k = upRank(id, r.lv + 1); return compRank() < k ? 'ต้องเป็น' + RANKS[k - 1].n : S.money < roomCost(id, r.lv + 1) ? 'เงินไม่พอ' : ''; }
-function upRoom(id) { if (whyNoUp(id)) return false; const r = roomOf(id); r.lv++; money(-roomCost(id, r.lv), 'ปรับปรุง' + ROOM[id].n); feed(ROOM[id].n + ' เลเวล ' + r.lv + ' แล้ว', 'good'); return true; }
+function upRoom(id) { if (whyNoUp(id)) return false; const r = roomOf(id); r.lv++; const c = roomCost(id, r.lv); if (r.paid) r.paid += c; money(-c, 'ปรับปรุง' + roomName(id)); feed(roomName(id) + ' เลเวล ' + r.lv + ' แล้ว', 'good'); return true; }
 const whyNoFloor = () => { const n = FLOORS[S.build.floors]; return !n ? 'ครบทุกชั้นแล้ว' : compRank() < n.rank ? 'ต้องเป็น' + RANKS[n.rank - 1].n : S.money < n.cost ? 'เงินไม่พอ' : ''; };
 function buyFloor() { if (whyNoFloor()) return false; const n = FLOORS[S.build.floors]; money(-n.cost, 'เช่าชั้น ' + (S.build.floors + 1)); S.build.floors++; feed('ได้ชั้น ' + S.build.floors + ' มาแล้ว ยังมีแต่ถังสีกับบันได', 'good'); return true; }
+/* คืนห้องซ้ำ ได้เงินกลับ 40% ห้องแรกของแต่ละแบบคืนไม่ได้ */
+const roomBack = id => { const r = roomOf(id); return r ? Math.round((r.paid || 0) * .4 / 1000) * 1000 : 0; };
+const whyNoSell = id => !roomOf(id) || roomNo(id) < 2 ? 'ห้องหลักคืนไม่ได้' : roomBase(id) === 'dorm' && S.kids.length > bedMax() - ROOM_CAP.dorm[roomOf(id).lv - 1] ? 'เด็กยังนอนอยู่ เตียงจะไม่พอ' : '';
+function sellRoom(id) { if (whyNoSell(id)) return false; const v = roomBack(id); S.build.rooms = S.build.rooms.filter(r => r.id !== id); S.beds = Math.min(S.beds, bedMax()); money(v, 'คืน' + roomName(id)); feed('คืน' + roomName(id) + ' ขนของลงบันไดกันครึ่งวัน', ''); return v; }
 /* ย้ายห้อง: สลับที่กับห้องที่กว้างเท่ากัน หรือย้ายไปช่องว่าง */
 function moveRoom(id, f, x) {
   const r = roomOf(id), w = ROOM[id].w, o = S.build.rooms.find(q => q !== r && q.f === f && x >= q.x && x < q.x + ROOM[q.id].w);
@@ -10577,7 +10644,7 @@ const POACH_TXT = ['ค่ายใหญ่ส่งดอกไม้มาห
 function peopleWeekly() {
   const lounge = roomLv('lounge'), roles = Object.keys(S.crew || {});
   { const h = rx('heart'); if (h) activeKids().forEach(k => k.heart = clamp(k.heart + h)); }
-  if (lounge) activeKids().forEach(k => k.heart = clamp(k.heart + [0, 3, 5, 8][lounge]));
+  if (lounge) activeKids().slice().sort((a, b) => a.heart - b.heart).slice(0, capOf('lounge')).forEach(k => k.heart = clamp(k.heart + [0, 3, 5, 8][lounge] + dupX('lounge') * 1.5));
   roles.forEach(r => {
     const c = S.crew[r], p = PERSON[c.id], want = JOBROLE[r].pay[p.tier] * (1 + (c.up || 0) * .03), fair = payOf(p) / want;
     c.mood = clamp((c.mood ?? 60) + (fair < .97 ? -2.5 : .5) + (lounge > 1 ? 1.2 : 0) + (S.project && S.project.rush ? -2 : 0) + (c.mood > 72 ? -.8 : 0) + rnd(1.2, -1.2));
@@ -10585,8 +10652,8 @@ function peopleWeekly() {
     const lv = Math.floor(Math.sqrt(c.xp / 3)); if (lv > (c.up || 0) && lv <= 14) { c.up = lv; if (lv % 3 === 0) feed(p.n + ' เก่งขึ้นอีกขั้น ทุกด้าน +' + lv, 'good'); }
   });
   /* โรงละครของเราเอง */
-  const th = roomLv('theater');
-  if (th && activeKids().length && !(S.surv && S.surv.state === 'air')) { const seats = [0, 200, 400, 800][th], fill = Math.min(1, .25 + totalFans() / (seats * 90)), pay = Math.round(seats * fill * 260 / 100) * 100; money(pay, 'บัตรโรงละครค่าย ' + Math.round(fill * 100) + '%'); activeKids().forEach(k => k.en = clamp(k.en - 4)); }
+  const th = roomLv('theater'), thx = 1 + dupX('theater') * .5;
+  if (th && activeKids().length && !(S.surv && S.surv.state === 'air')) { const seats = [0, 200, 400, 800][th], fill = Math.min(1, .25 + totalFans() / (seats * 90)), pay = Math.round(seats * fill * 260 * thx / 100) * 100; money(pay, 'บัตรโรงละครค่าย ' + Math.round(fill * 100) + '%'); activeKids().forEach(k => k.en = clamp(k.en - 4)); }
   if (S.queue.length || (S.nextPeople || 0) > S.day) return;
   const c = roles.filter(r => S.day - S.crew[r].since > 40); if (!c.length || Math.random() > .3) return;
   const r = pick(c), p = PERSON[S.crew[r].id], y = S.crew[r]; S.nextPeople = S.day + 21;
@@ -10634,7 +10701,7 @@ function motiveOf(role) {
 }
 function leakDaily() {
   const c = openCase();
-  if (c) { if (c.bait && S.day >= c.bait.day) Q({ kind: 'bait', id: c.id }); else if (S.day - c.day > 35 && !c.bait) { c.closed = 'cold'; feed('เรื่อง' + LEAKS[c.kind].n + 'เงียบไปเอง ไม่มีใครรู้ว่าใครพูด'); } else if (dow(S.day) === 0) { const s = crewStat('sec', 'care') + crewStat('guard', 'speed') + roomLv('security') * 30; if (Math.random() < s / 260) addClue(c, 14); } }
+  if (c) { if (c.bait && S.day >= c.bait.day) Q({ kind: 'bait', id: c.id }); else if (S.day - c.day > 35 && !c.bait) { c.closed = 'cold'; feed('เรื่อง' + LEAKS[c.kind].n + 'เงียบไปเอง ไม่มีใครรู้ว่าใครพูด'); } else if (dow(S.day) === 0) { const s = crewStat('sec', 'care') + crewStat('guard', 'speed') + (roomLv('security') + dupX('security') * .5) * 30; if (Math.random() < s / 260) addClue(c, 14); } }
   const su = (S.suits || []).find(x => !x.end && S.day >= x.day); if (su && !S.queue.some(q => q.kind === 'suit')) Q({ kind: 'suit', id: su.id });
   if (S.poachLeak && S.day >= S.poachLeak.day) { const x = S.poachLeak; S.poachLeak = null; Q({ kind: 'tellall', who: x.id }); }
   if (c || S.queue.length || S.day < (S.nextLeak || 24) || dow(S.day) !== 3) return;
@@ -10817,7 +10884,7 @@ function fanLock(f) {
   return S.songs.length >= n ? '' : 'ปล่อยเพลงก่อน ' + n + ' เพลง';
 }
 const fanFmt = id => FAN_FORMATS.find(f => f.id === id);
-const fanCap = () => 1 + fanRoom('content') + (fanTier('content') >= 1 ? 1 : 0) + (fanTier('content') >= 4 ? 1 : 0);
+const fanCap = () => 1 + Math.min(4, dupN('content')) + fanRoom('content') + (fanTier('content') >= 1 ? 1 : 0) + (fanTier('content') >= 4 ? 1 : 0);
 const fanLeft = () => Math.max(0, fanCap() - fanWk().post);
 /* มุมที่แฟนชอบเห็นจากแต่ละคน: ชอบสอง ไม่เข้าหนึ่ง คงที่ตลอดเกม ต้องลองถึงจะรู้ */
 function fanTaste(k) { const A = Object.keys(FAN_ANGLES), i = fanHash(k.id, 1, 6), j = (i + 1 + fanHash(k.id, 2, 4)) % 6; let w = (j + 1 + fanHash(k.id, 3, 3)) % 6; while (w === i || w === j) w = (w + 1) % 6; return { good: [A[i], A[j]], bad: A[w] }; }
@@ -11645,7 +11712,7 @@ const FAME = [
   { p: 4300, f: 50000, v: 125, n: 'วงที่ข้ามทะเล', c: '#ff6a6a', d: 'มีคนร้องเพลงนี้โดยไม่รู้ความหมาย แต่น้ำตาไหล', k: 'แฟนวงโตเร็วขึ้นอีก และ Capital รายเดือนเพิ่ม' },
   { p: 6000, f: 85000, v: 150, n: 'วงของยุค', c: '#fff0a8', d: 'อีกยี่สิบปีจะมีคนพูดว่า “ทันสมัยนั้น”', k: 'ชื่อนี้จะไม่มีใครถามว่า “ใครนะ” อีกแล้ว' }
 ];
-const inflOf = g => { const L = S.songs.filter(s => (s.team || []).some(id => g.members.includes(id))), aw = ((S.riv && S.riv.awards) || []).reduce((a, x) => a + (x.n || 0), 0), nat = S.map && mapS().a['g' + g.id] ? mpNat(mapS().a['g' + g.id]) : 0, vac = ((S.vac && S.vac.champs) || []).filter(c => c.me).length, reel = ((S.act && S.act.reel) || []).filter(r => r.g >= 2 && r.cast.some(c => g.members.includes(c.id))).length; return Math.round((nat * .9 + L.reduce((a, s) => { const b = Math.min(99, ...(s.ranks && s.ranks.length ? s.ranks : [99])); return a + (b <= 1 ? 4 : b <= 3 ? 2.6 : b <= 10 ? 1.5 : b <= 30 ? .5 : 0); }, 0) + aw * 1.2 + vac * 5 + reel * 1.5) * 10) / 10; };
+const inflOf = g => { const L = gSongs(g), aw = ((S.riv && S.riv.awards) || []).reduce((a, x) => a + (x.n || 0), 0), nat = S.map && mapS().a['g' + g.id] ? mpNat(mapS().a['g' + g.id]) : 0, vac = ((S.vac && S.vac.champs) || []).filter(c => c.me).length, reel = ((S.act && S.act.reel) || []).filter(r => r.g >= 2 && r.cast.some(c => g.members.includes(c.id))).length; return Math.round((nat * .9 + L.reduce((a, s) => { const b = Math.min(99, ...(s.ranks && s.ranks.length ? s.ranks : [99])); return a + (b <= 1 ? 4 : b <= 3 ? 2.6 : b <= 10 ? 1.5 : b <= 30 ? .5 : 0); }, 0) + aw * 1.2 + vac * 5 + reel * 1.5) * 10) / 10; };
 /* ระดับที่ผ่านครบสามข้อ */
 const fameCalc = g => { let l = 0; const v = inflOf(g); for (let i = 1; i < FAME.length; i++) if (g.fame >= FAME[i].p && g.fans >= FAME[i].f && v >= FAME[i].v) l = i; else break; return l; };
 function fameCheck(g) { const n = fameCalc(g); if (n > (g.fameTop || 0)) { g.fameTop = (g.fameTop || 0) + 1; Q({ kind: 'fameUp', g: g.id, lv: g.fameTop }); } }
@@ -11654,13 +11721,13 @@ const FAME_USE = [
   ['รับแบรนด์ที่รอมานาน', 'เงินก้อน แต่แต้มความดังลดนิดหน่อย', 'ป้ายหน้าห้างใหญ่กว่าตึกค่าย ป้าสมใจถ่ายรูปไว้สิบสองรูป'],
   ['เก็บชื่อไว้ใช้กับเพลงหน้า', 'ได้ Capital', 'ไม่มีข่าว ไม่มีงาน คนในวงการเลยยิ่งโทรมาถาม']
 ];
-function fameOf(g) { if (g.fame == null) { g.fame = 0; g.fameLog = []; const L = S.songs.filter(s => (s.team || []).some(id => g.members.includes(id))); g.fame = Math.round(Math.sqrt(g.fans || 0) * .9 + L.reduce((a, s) => a + 18 + (s.ranks && s.ranks.length ? Math.max(0, 22 - Math.min(...s.ranks) * 2) : 0), 0)); g.fameTop = 0; g.fameTop = fameCalc(g); g.fameAt = S.day; } return g.fame; }
+function fameOf(g) { if (g.fame == null) { g.fame = 0; g.fameLog = []; const L = gSongs(g); g.fame = Math.round(Math.sqrt(g.fans || 0) * .9 + L.reduce((a, s) => a + 18 + (s.ranks && s.ranks.length ? Math.max(0, 22 - Math.min(...s.ranks) * 2) : 0), 0)); g.fameTop = 0; g.fameTop = fameCalc(g); g.fameAt = S.day; } return g.fame; }
 const fameLvP = p => { let l = 0; FAME.forEach((x, i) => { if (p >= x.p) l = i; }); return l; }, fameLv = g => g ? (fameOf(g), Math.min(FAME.length - 1, g.fameTop || 0)) : 0;
 const fameTeamLv = ids => Math.max(0, ...[...new Set(ids)].map(id => fameLv(groupOf(id)))), famePow = l => l >= 7 ? l * 1.5 : l;
 /* แต้มแบ่งตามจำนวนสมาชิกที่ไปจริง คนที่ยังไม่มีวงเก็บไว้กับตัว แล้วยกเข้าวงตอนตั้งวง */
 function fameAdd(ids, pts, why) {
-  ids = [...new Set(ids || [])].filter(kidById); if (!ids.length || !pts) return; mapFeed(ids, pts, why); starFeed(ids, pts, why); const by = new Map(); ids.forEach(id => { const g = groupOf(id); if (g) by.set(g, (by.get(g) || 0) + 1); else { const k = kidById(id); k.fameP = Math.min(200, (k.fameP || 0) + pts / ids.length * .7); } });
-  by.forEach((n, g) => { fameOf(g); const v = Math.round(pts * (n >= Math.ceil(g.members.length / 2) ? 1 : .5)); if (!v) return; g.fame = Math.max(FAME[g.fameTop || 0].p, g.fame + v); if (v > 0) g.fameAt = S.day; (g.fameLog = g.fameLog || []).unshift({ d: S.day, v, why }); g.fameLog.length = Math.min(g.fameLog.length, 14);  });
+  ids = [...new Set(ids || [])].filter(kidById); if (!ids.length || !pts) return; mapFeed(ids, pts, why); starFeed(ids, pts, why); const by = gShare(ids); ids.forEach(id => { const g = groupOf(id); if (!g) { const k = kidById(id); k.fameP = Math.min(200, (k.fameP || 0) + pts / ids.length * .7); } });
+  by.forEach((n, g) => { fameOf(g); const v = Math.round(pts * n); if (!v) return; g.fame = Math.max(FAME[g.fameTop || 0].p, g.fame + v); if (v > 0) g.fameAt = S.day; (g.fameLog = g.fameLog || []).unshift({ d: S.day, v, why }); g.fameLog.length = Math.min(g.fameLog.length, 14);  });
 }
 function fameJoin(g) { const v = Math.round(g.members.reduce((a, id) => { const k = kidById(id), x = k.fameP || 0; k.fameP = 0; return a + x; }, 0)); g.fame = 0; g.fameTop = 0; g.fameLog = []; g.fameAt = S.day; if (v > 0) fameAdd(g.members, v, 'ผลงานก่อนมีชื่อวง'); }
 function fameDay() { entDay(); groups().forEach(g => { fameOf(g); fameCheck(g); const l = fameLv(g); if (S.day - (g.fameAt || S.day) > 21) g.fame = Math.max(FAME[l].p, g.fame - Math.max(.4, g.fame * .006)); if (S.day % 7 === 0 && l >= 2) g.fans += Math.round(fanGain(12 + famePow(l) * 9)); if (monthEnd(S.day)) { if (l >= 5) capital(l >= 8 ? 8 : l >= 7 ? 6 : 4, 'ชื่อเสียงของ “' + g.name + '”'); fameAdd(g.members, Math.min(24, Math.round(Math.sqrt(g.fans) / 9)), 'แฟนวงพูดถึงกันทั้งเดือน'); } }); }
@@ -11752,10 +11819,10 @@ const MP_CH = [
   [/^งาน/, 'job', [2, 3, 4, 4, 2], p => mpU(p) * .7], [/./, 'net', null, p => mpU(p)]
 ];
 function mapFeed(ids, pts, why) {
-  if (!S.map || !(pts > 0)) return; const ks = ids.map(kidById).filter(Boolean); if (!ks.length) return; const ch = MP_CH.find(c => c[0].test(why || '')), age = ch[2] || mpAgeOf(ids), sex = mpSexOf(ks), homes = new Set(ks.map(homeOf)), by = new Map(); ks.forEach(k => { const g = groupOf(k.id); if (g) by.set(g, (by.get(g) || 0) + 1); });
+  if (!S.map || !(pts > 0)) return; const ks = ids.map(kidById).filter(Boolean); if (!ks.length) return; const ch = MP_CH.find(c => c[0].test(why || '')), age = ch[2] || mpAgeOf(ids), sex = mpSexOf(ks), homes = new Set(ks.map(homeOf)), by = gShare(ks.map(k => k.id));
   /* งานจ้างไปโผล่ที่จังหวัดหนึ่งจริงๆ */ const spot = ch[1] === 'job' ? mpPick(p => (.25 + p.u) * Math.sqrt(p.pop)) : -1;
   const go = (key, v, H) => { mpGet(key); PROV.forEach(p => mpPush(key, p.i, v, ch[3](p) * (H.has(p.i) ? 2.4 : 1))); if (spot >= 0) mpPush(key, spot, v, 9); mpSeg(key, age, sex, v); };
-  by.forEach((n, g) => go('g' + g.id, pts * (n >= Math.ceil(g.members.length / 2) ? 1 : .5), homes)); ks.forEach(k => go('k' + k.id, pts * (.35 + (k.s[3] || 40) / 160) * (groupOf(k.id) ? 1 : 1.2), new Set([homeOf(k)])));
+  by.forEach((n, g) => go('g' + g.id, pts * n, homes)); ks.forEach(k => go('k' + k.id, pts * (.35 + (k.s[3] || 40) / 160) * (groupOf(k.id) ? 1 : 1.2), new Set([homeOf(k)])));
 }
 const mpPick = w => { const l = PROV.map(w), t = l.reduce((a, b) => a + b, 0); let r = Math.random() * t; for (let i = 0; i < l.length; i++) if ((r -= l[i]) <= 0) return i; return 0; };
 function mapDay() {
@@ -11938,13 +12005,13 @@ function applyProd(q, i) {
   if (fx.late) { p.releaseDay += fx.late; out.push('ช้าลง ' + fx.late + ' วัน'); }
   let text = prodText(q, res);
   if (!ok) text = pick(['ไม่เป็นอย่างที่หวัง ทุกคนมองหน้ากันแล้วเริ่มเก็บของเงียบๆ', 'พลาด แต่ไม่มีใครโทษใคร ซึ่งก็ช่วยได้นิดหนึ่ง', 'มันควรจะดีกว่านี้ ทุกคนรู้ ไม่มีใครพูด']);
-  if (fx.hurt && Math.random() < fx.hurt * (1 - rx('hurt')) * (1 - (n ? n.tier * .14 : 0)) * (t.safe ? .5 : 1)) { const h = kidById(q.l) || team[0]; h.en = Math.min(h.en, 15); h.leave = Math.max(h.leave || 0, Math.max(1, (n ? 3 : 5) - Math.min(2, roomLv('nurse')))); text += ' ' + h.n + ' เจ็บ ต้องพัก ' + h.leave + ' วัน' + (n ? ' ' + n.n + 'พันข้อเท้าให้แล้ว' : ' ค่ายยังไม่มีพยาบาล'); }
+  if (fx.hurt && Math.random() < fx.hurt * (1 - rx('hurt')) * (1 - (n ? n.tier * .14 : 0)) * (t.safe ? .5 : 1)) { const h = kidById(q.l) || team[0]; h.en = Math.min(h.en, 15); h.leave = Math.max(h.leave || 0, Math.max(1, (n ? 3 : 5) - (S.kids.filter(k => k.leave > 0).length < capOf('nurse') ? Math.min(2, roomLv('nurse')) : 0))); text += ' ' + h.n + ' เจ็บ ต้องพัก ' + h.leave + ' วัน' + (n ? ' ' + n.n + 'พันข้อเท้าให้แล้ว' : ' ค่ายยังไม่มีพยาบาล'); }
   feed(D.n + ': ' + text, ok ? '' : 'bad');
   return { text, out, ok };
 }
 /* ---------- โปรโมต ---------- */
 const promoCap = p => { const x = PERSON[normSong(p).st.pr]; return x && x.tier >= 4 ? 4 : 3; };
-const promoPrice = x => Math.round(x.cost * [1, 1, .9, .8][roomLv('mkt')] * (1 - itemUp(PROMOS, x.id) * .1) / 100) * 100;
+const promoPrice = x => Math.round(x.cost * ([1, 1, .9, .8][roomLv('mkt')] - Math.min(.3, dupX('mkt') * .06)) * (1 - itemUp(PROMOS, x.id) * .1) / 100) * 100;
 const promoCost = ids => ids.reduce((a, id) => a + promoPrice(byId(PROMOS, id)), 0);
 const OLD_PROMO = [['quiet'], ['teaser', 'live'], ['teaser', 'musicshow', 'concept'], ['led', 'musicshow', 'mallshow']];
 /* ---------- ปล่อยเพลง ---------- */
@@ -11960,11 +12027,11 @@ function releaseSong(ids) {
   const gsk = k => G.w.reduce((a, x, i) => a + x * k.s[i], 0);
   const perf = avg(team.map(k => gsk(k) * .7 + avg(k.s) * .3));
   const coach = p.st.vocal !== 'x' ? (rs('vocal') - 45) * .07 : 0;
-  const song = clamp(M.sw * rs('producer') + (1 - M.sw) * (perf * .6 + gsk(center) * .4) + (rs('lyricist') - 45) * .12 + coach + (weird ? 22 : (fit.v - 58) * .14) + (p.hookType === 'viral' ? 3 : p.hookType === 'deep' ? 2 : rnd(11, -8)) + (m.song || 0) + rx('song') + [0, 2, 5][itemUp(GENRES, p.genre)] + cUp + [0, 0, 3, 6][roomLv('studio')] + rnd(M.noise, -M.noise) - (p.rush ? 12 : 0));
+  const song = clamp(M.sw * rs('producer') + (1 - M.sw) * (perf * .6 + gsk(center) * .4) + (rs('lyricist') - 45) * .12 + coach + (weird ? 22 : (fit.v - 58) * .14) + (p.hookType === 'viral' ? 3 : p.hookType === 'deep' ? 2 : rnd(11, -8)) + (m.song || 0) + rx('song') + [0, 2, 5][itemUp(GENRES, p.genre)] + cUp + [0, 0, 3, 6][roomLv('studio')] + dupX('studio') * 1.5 + unitFx(grp).song - Math.min(5, (p.crowd || 0) * .3) + rnd(M.noise, -M.noise) - (p.rush ? 12 : 0));
   const dUp = itemUp(DANCES, p.dance), diff = D.diff - [0, 4, 9][dUp] + (fo.diff || 0), dsk = avg(team.map(k => k.s[1])), over = Math.max(0, diff - dsk - 8);
-  const stage = clamp(M.stageW * (perf * .5 + dsk * .5) + (1 - M.stageW) * (D.score * .5 + rs('dance') * .5) + (diff - 50) * .08 - over * .45 + (fo.stage || 0) + (mo.stage || 0) + byId(CREWS, p.crewN).st * .6 + (m.stage || 0) + rx('stage') + [0, 2, 5][dUp] + rnd(M.stageNoise, -M.stageNoise) - (p.rush ? 8 : 0));
-  const visual = clamp(C.q * .42 + rs('stylist') * .33 + rs('hmu') * .25 + (H.fx.visual || 0) + (m.visual || 0) + rx('visual') + [0, 3, 7][itemUp(COSTUMES, p.costume)] + [0, 2, 5][itemUp(HAIRDOS, p.hair)] + [0, 0, 4, 8][roomLv('dressing')]);
-  const mv = clamp(V.q * .52 + rs('mvdir') * .28 + rs('dop') * .2 + (p.loc !== 'none' ? 2 : 0) + (m.mv || 0) + rx('mv') + [0, 3, 7][itemUp(MVS, p.mv)] + (p.loc !== 'none' ? [0, 1, 3][itemUp(LOCATIONS, p.loc)] : 0) + [0, 0, 4, 8][roomLv('mv')] + rnd(M.mvNoise, -M.mvNoise));
+  const stage = clamp(M.stageW * (perf * .5 + dsk * .5) + (1 - M.stageW) * (D.score * .5 + rs('dance') * .5) + (diff - 50) * .08 - over * .45 + (fo.stage || 0) + (mo.stage || 0) + byId(CREWS, p.crewN).st * .6 + (m.stage || 0) + unitFx(grp).stage + rx('stage') + [0, 2, 5][dUp] + rnd(M.stageNoise, -M.stageNoise) - (p.rush ? 8 : 0));
+  const visual = clamp(C.q * .42 + rs('stylist') * .33 + rs('hmu') * .25 + (H.fx.visual || 0) + (m.visual || 0) + rx('visual') + [0, 3, 7][itemUp(COSTUMES, p.costume)] + [0, 2, 5][itemUp(HAIRDOS, p.hair)] + [0, 0, 4, 8][roomLv('dressing')] + dupX('dressing') * 2 - (hasRoom('dressing') && team.length > capOf('dressing') ? 4 : 0));
+  const mv = clamp(V.q * .52 + rs('mvdir') * .28 + rs('dop') * .2 + (p.loc !== 'none' ? 2 : 0) + (m.mv || 0) + rx('mv') + [0, 3, 7][itemUp(MVS, p.mv)] + (p.loc !== 'none' ? [0, 1, 3][itemUp(LOCATIONS, p.loc)] : 0) + [0, 0, 4, 8][roomLv('mv')] + dupX('mv') * 2 + rnd(M.mvNoise, -M.mvNoise));
   const fanBase = Math.min(100, M.fanMult * Math.log10(1 + totalFans() / M.fanDiv));
   const promo = clamp(rx('promo') + ids.reduce((a, id) => a + byId(PROMOS, id).q + [0, 3, 7][itemUp(PROMOS, id)], 0) * 1.25 + (rs('pr') - 40) * .25 + (rs('photo') - 40) * .15);
   const market = p.genre === S.trend ? rnd(100, 70) : rnd(80, 20), W = BAL.song.weights, parts = { song, stage, mv, fan: fanBase, promo, market };
@@ -13021,7 +13088,19 @@ function setWho(c, w) {
 /* ---------- วง ---------- */
 const groups = () => S.groups || (S.groups = []);
 const groupById = id => groups().find(g => g.id === id);
-const groupOf = id => groups().find(g => g.members.includes(id));
+/* คนหนึ่งมีวงหลักได้วงเดียว แต่อยู่ยูนิตได้หลายยูนิต  g.unit = เป็นยูนิต */
+const groupOf = id => groups().find(g => !g.unit && g.members.includes(id)) || groups().find(g => g.members.includes(id));
+const mainOf = id => groups().find(g => !g.unit && g.members.includes(id)) || null;
+const unitsOf = id => groups().filter(g => g.unit && g.members.includes(id));
+const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
+const unitExact = ids => groups().find(g => g.unit && sameSet(g.members, ids)) || null;
+/* เพลงของวง: ยูนิตนับเฉพาะเพลงที่ปล่อยในชื่อยูนิต */
+const gSongs = g => S.songs.filter(s => g.unit ? s.gid === g.id || sameSet(s.team || [], g.members) : (s.team || []).some(id => g.members.includes(id)));
+/* แต้มความดังไปที่ไหนบ้าง: งานของยูนิตเข้ายูนิตเต็ม วงแม่ได้ส่วนแบ่ง */
+function gShare(ids) {
+  const by = new Map(), out = new Map(), u = unitExact(ids); ids.forEach(id => { const g = groupOf(id); if (g && g !== u) by.set(g, (by.get(g) || 0) + 1); });
+  by.forEach((n, g) => out.set(g, (n >= Math.ceil(g.members.length / 2) ? 1 : .5) * (u ? .5 : 1))); if (u) out.set(u, 1); return out;
+}
 const groupNum = (g, key, d = 1) => g && CFG.groups[g.type] && CFG.groups[g.type][key] != null ? CFG.groups[g.type][key] : d;
 /* ดูโอ: เคมีคู่คูณผลทั้งบวกและลบ */
 function duoMult(g) {
@@ -13030,17 +13109,18 @@ function duoMult(g) {
   return 1 + Math.max(-1, Math.min(1, (chemOf(g.members[0], g.members[1]) - d.chem_mid) / 40)) * d.chem_swing;
 }
 const canJoin = (k, type) => type === 'solo' || type === 'duo' || (k.okGroups || []).includes(type);
-const teamGroup = team => { const g = team.length && groupOf(team[0].id); return g && team.every(k => g.members.includes(k.id)) ? g : null; };
+const teamGroup = team => { const g = team.length && (unitExact(team.map(k => k.id)) || groupOf(team[0].id)); return g && team.every(k => g.members.includes(k.id)) ? g : null; };
 function validGroup(d) {
   const T = GTYPES[d.type];
   return !!T && d.members.length >= T.min && d.members.length <= T.max && d.name.trim() &&
-    d.members.every(id => { const k = kidById(id); return k && canJoin(k, d.type) && (!groupOf(id) || groupOf(id).id === d.id); });
+    d.members.every(id => { const k = kidById(id); return k && canJoin(k, d.type); }) && !(d.unit && groups().some(g => g.id !== d.id && sameSet(g.members, d.members)));
 }
 /* ตั้งใหม่หรือแก้ไลน์อัป การแก้กระทบความไว้ใจและแฟน */
 function saveGroup(d) {
   if (!validGroup(d)) return null;
   const roles = {}; ROLES.forEach(([r]) => roles[r] = d.members.includes(d.roles[r]) ? d.roles[r] : d.members[0]);
-  let g = d.id && groupById(d.id);
+  let g = d.id && groupById(d.id), bring = 0;
+  if (!d.unit) d.members.forEach(id => { const o = mainOf(id); if (o && o !== g) bring += gLeave(kidById(id), o, 'self'); });
   if (g) {
     const out = g.members.filter(id => !d.members.includes(id)), inn = d.members.filter(id => !g.members.includes(id));
     if (out.length || inn.length || g.type !== d.type) {
@@ -13050,34 +13130,30 @@ function saveGroup(d) {
       d.members.forEach(id => { const k = kidById(id); if (k) k.fans = Math.round(k.fans * (1 - P.fan_loss / 2)); });
       feed('ไลน์อัป “' + g.name + '” เปลี่ยน แฟนบางส่วนยังทำใจไม่ได้', 'bad');
     }
-    Object.assign(g, { type: d.type, name: d.name.trim(), members: d.members.slice(), roles, stamp: d.stamp });
+    Object.assign(g, { type: d.type, name: d.name.trim(), members: d.members.slice(), roles, stamp: d.stamp }); g.fans += bring;
   } else {
-    g = { id: (S.nextGroup = (S.nextGroup || 0) + 1), type: d.type, name: d.name.trim(), members: d.members.slice(), roles, stamp: d.stamp, fans: 0, day: S.day };
-    groups().push(g); fameJoin(g);
-    d.members.forEach(id => { const k = kidById(id); k.heart = clamp(k.heart + 6); });
-    feed('ตั้ง' + GTYPES[g.type].n + ' “' + g.name + '” แล้ว', 'good');
+    g = { id: (S.nextGroup = (S.nextGroup || 0) + 1), type: d.type, name: d.name.trim(), members: d.members.slice(), roles, stamp: d.stamp, fans: bring, day: S.day };
+    if (d.unit) g.unit = 1; groups().push(g); fameJoin(g);
+    d.members.forEach(id => { const k = kidById(id); if (S.day - (k.newG == null ? -99 : k.newG) >= 30) { k.newG = S.day; k.heart = clamp(k.heart + 6); } });
+    feed((g.unit ? 'แยกยูนิต' : 'ตั้ง' + GTYPES[g.type].n) + ' “' + g.name + '” แล้ว', 'good');
   }
-  return g;
+  gTidy(); return g;
 }
 function disbandGroup(id) {
   const g = groupById(id); if (!g) return;
   const P = CFG.groups.change;
+  if (g.unit) { const o = g.members.map(mainOf).find(Boolean), f = Math.round(g.fans * .8); if (o) o.fans += f; else S.fans += f; S.groups = groups().filter(x => x !== g); feed('ยูนิต “' + g.name + '” จบโปรเจกต์ ทุกคนกลับวงหลัก', ''); return; }
   g.members.forEach(m => { const k = kidById(m); if (k) k.trust = clamp(k.trust - P.disband_trust); });
   S.fans += Math.round(g.fans * (1 - P.fan_loss * 3));
-  S.groups = groups().filter(x => x !== g);
+  S.groups = groups().filter(x => x !== g); gTidy();
   feed('วง “' + g.name + '” ประกาศแยกย้าย', 'bad');
 }
 /* เรียกทุกวัน: ตัดคนที่ออกไปแล้ว และเด็กที่ไว้ใจถึงจะเล่าเรื่องตัวเองให้ฟัง */
 function dailyGroups() {
   dailyFeel();
-  groups().slice().forEach(g => {
-    const left = g.members.filter(id => kidById(id));
-    if (left.length === g.members.length) return;
-    g.members = left;
-    const T = GTYPES[g.type];
-    if (left.length < (g.type === 'solo' || g.type === 'duo' ? T.min : 2)) { S.fans += Math.round(g.fans * .7); S.groups = groups().filter(x => x !== g); feed('วง “' + g.name + '” เหลือคนไม่พอ ต้องพักชื่อไว้', 'bad'); }
-    else ROLES.forEach(([r]) => { if (!left.includes(g.roles[r])) g.roles[r] = left[0]; });
-  });
+  gTidy();
+  /* อยู่เกินสองชื่อพร้อมกัน คิวซ้อนจนพักไม่พอ */
+  S.kids.forEach(k => { const n = unitsOf(k.id).length - 1; if (n > 0 && !k.away) k.en = clamp(k.en - Math.min(4, n * 1.5)); });
   const ready = k => k.who && !knownWho(k) && k.trust >= 70 && S.day - (k.joined || 0) >= TELL_AFTER;
   /* สเตรท: เล่าผ่านๆ ในวงข้าว ไม่ต้องเป็นเรื่องใหญ่ */
   const st = S.kids.find(k => ready(k) && !k.who.word && k.who.or !== 'na');
@@ -13683,7 +13759,7 @@ const kidStarFee = ids => { const l = (ids || []).map(kidById).filter(k => k && 
  * S.vac = { asked:{blue:วัน}, cur:{ v, gid, ep, next, acts:[{id,n,p,ag,m,look..}], pts:{}, used:[], brief, plan, bonus, hist:[], ev:[] }, champs:[] }
  * ================================================================== */
 const vacS = () => S.vac || (S.vac = { asked: {}, cur: null, champs: [] }), vacV = id => VAC_V.find(v => v.id === id), vacCur = () => vacS().cur;
-const vacSongs = g => S.songs.filter(s => (s.team || []).some(id => g.members.includes(id)));
+const vacSongs = g => gSongs(g);
 const vacFit = v => groups().filter(g => v.ok(g.type) && vacSongs(g).length >= 2 && g.members.some(id => kidById(id))).sort((a, b) => fameOf(b) - fameOf(a))[0];
 const vacActP = x => x.id === 'me' ? null : (actById(+x.id) || x).p;
 function vacStart(vid, gid) {
@@ -13816,7 +13892,7 @@ const gigOdds = (g, ask, perk) => clamp((.94 + dealSk() / 420 - (ask - 1) * 1.5 
 function gigDeal(g, key, ask, perk) { const ok = Math.random() < gigOdds(g, ask, perk); if (ok) { g.bk = { key, pay: Math.round(g.pay * ask / 500) * 500, ask: perk ? perk.id : '' }; feed('ดีล' + gigT(g).n + 'ที่' + gigP(g).n + 'ได้ ' + baht(g.bk.pay) + ' บาท', 'good'); const c = crewRow('ae'); if (c) c.mood = clamp((c.mood == null ? 60 : c.mood) + 2); return 'ok'; } g.try = (g.try || 0) + 1; if (g.try >= 3) { gigS().l = gigS().l.filter(x => x !== g); return 'gone'; } return 'no'; }
 function gigDaily() {
   const G = gigS(); G.l = G.l.filter(g => g.bk || g.end >= S.day); if (!S.kids.length) return;
-  if (dealOn() && S.day >= G.next && S.songs.length + S.day / 40 >= .5) { const cap = 3 + (roomLv('deal') || 1); if (gigOpen().length < cap) { const g = gigMake(); if (g) feed('มีคนโทรมาจ้าง: ' + gigT(g).n + ' ' + gigP(g).n); } G.next = S.day + rint(4, 7) - (roomLv('deal') > 1 ? 1 : 0); }
+  if (dealOn() && S.day >= G.next && S.songs.length + S.day / 40 >= .5) { const cap = 3 + (roomLv('deal') || 1) + Math.min(4, dupN('deal')); if (gigOpen().length < cap) { const g = gigMake(); if (g) feed('มีคนโทรมาจ้าง: ' + gigT(g).n + ' ' + gigP(g).n); } G.next = S.day + rint(4, 7) - (roomLv('deal') > 1 ? 1 : 0); }
   const g = gigBooked().find(x => x.day <= S.day); if (g && !S.queue.some(q => q.kind === 'gigDay')) { if (!tripTeam(g.bk.key).length || avg(tripTeam(g.bk.key).map(k => k.en)) < 12) { if (!g.late) { g.late = 1; g.day = S.day + 3; feed(gigT(g).n + 'ที่' + gigP(g).n + ' ขอเลื่อนสามวัน คนของเรายังไปไม่ได้'); } else { G.l = G.l.filter(x => x !== g); capital(-2, 'ยกเลิก' + gigT(g).n); feed('ยกเลิก' + gigT(g).n + 'ที่' + gigP(g).n, 'bad'); } } else Q({ kind: 'gigDay', id: g.id }); }
 }
 /* เริ่มงานจริง ใช้เครื่องเดียวกับการลงพื้นที่ */
@@ -14462,7 +14538,7 @@ function albWkQ(a, d) { const sh = albShare(a), left = a.stock, w = albWho(a), o
 const withProj = (p, f) => { const o = S.project, l = S.lastRelease; S.project = p; try { return f(); } finally { S.project = o; if (S.lastRelease == null) S.lastRelease = l; } };
 function albRelease() {
   const a = S.alb, F = albFlow(a), K = albTeam(a), P = crewOf('producer'), sh = albShare(a), share = Math.min(100, sh.r * 100 + a.fair); a.flow = F.v; a.end = F.end; a.shr = Math.round(share);
-  a.tr.forEach(t => { if (t.old) return; t.q = Math.round(clamp(20 + albFit(t) * .56 + (P ? P.tier * 2.4 : 0) + [0, 0, 3, 6][roomLv('studio')] + (t.by === 'self' ? rnd(16, -6) : 0) + (albCon(a).m.includes(t.m) ? 4 : 0) + t.h * .07 + rnd(6, -6))); });
+  a.tr.forEach(t => { if (t.old) return; t.q = Math.round(clamp(20 + albFit(t) * .56 + (P ? P.tier * 2.4 : 0) + [0, 0, 3, 6][roomLv('studio')] + dupX('studio') * 1.5 - Math.min(5, (a.crowd || 0) * .3) + (t.by === 'self' ? rnd(16, -6) : 0) + (albCon(a).m.includes(t.m) ? 4 : 0) + t.h * .07 + rnd(6, -6))); });
   const T = albTitle(a); if (!T.old && a.plan) { const p = a.plan; p.team = p.team.filter(kidById); if (!p.team.length) p.team = a.team.slice(); p.mods = p.mods || {}; p.mods.song = (p.mods.song || 0) + 5 + a.q0 * .3; p.mods.fan = (p.mods.fan || 0) + Math.max(-6, Math.min(10, a.fn * .4)); normSong(p); const r = withProj(p, () => releaseSong(['quiet'])); if (r) { r.rec.alb = a.id; T.q = r.rec.q; T.day = S.day; a.tf = r.newFans; } } else { const s = S.songs.find(x => x.day === T.old && x.title === T.t); if (s) { s.chartMult = (s.chartMult || 1) * 1.12; T.q = s.q; } }
   a.tq = Math.round(avg(a.tr.map(t => t.q || 45))); a.cv = albCv(a); a.q = Math.round(clamp(a.tq * .4 + F.v * .28 + a.cv * .13 + share * .13 + 4 + a.q0 * .5 + (a.tr.filter(t => !t.old).length / a.tr.length - .7) * 10));
   a.need = albGuess(a, a.q, a.hype + a.fn * .6) * rnd(1.22, .82); a.out = S.day; a.st = 'week'; a.mx = 1; const H = a.tr.map((t, i) => [t, i]).filter(([t]) => !t.ti && !t.old), p = .16 + Math.max(0, ...H.map(([t]) => t.h)) * .0036 + F.end * .0015; if (H.length && Math.random() < p) { const s = H.reduce((x, [t]) => x + Math.pow(t.h + 8, 2), 0); let z = Math.random() * s; a.hot = H.find(([t]) => (z -= Math.pow(t.h + 8, 2)) <= 0)[1]; if (a.hot == null) a.hot = H[0][1]; }
@@ -14489,6 +14565,54 @@ const sideFlip = y => { const v = S.surv, w = v.flip || (v.flip = {}); if (w[y] 
 sideSlot = (v, from) => { const done = v.sdone || (v.sdone = {}), y0 = calOf(Math.max(1, from)).y; for (let y = y0; y < y0 + 3; y++) { const fl = v === (S && S.surv) ? sideFlip(y) : 0; for (const [s, w] of fl ? [['f', 'm'], ['m', 'f']] : [['m', 'm'], ['f', 'f']]) { if (done[y + s]) continue; const a = dayNo(y, ...SIDES[w].a), b = dayNo(y, ...SIDES[w].b); if (from > b) continue; return { side: s, key: y + s, day: from > a ? from : a + rint(0, 18), end: b }; } } return { side: 'm', key: '', day: from, end: from + 60 }; };
 { const p0 = planInvite; planInvite = (v, from, lo, hi) => { const y = calOf(Math.max(1, from)).y; if (v.flip && !Object.keys(v.sdone || {}).some(k => k.startsWith(y))) delete v.flip[y]; return p0(v, from, lo, hi); }; }
 const sidePart = s => { const y = calOf(Math.max(1, S.day)).y, f = (S.surv.flip || {})[y]; return (s === 'm') !== !!f ? 'ต้นปี' : 'ปลายปี'; };
+/* ==================================================================
+ * ย้ายวง แยกยูนิต และขีดจำกัดของห้อง
+ * ================================================================== */
+/* ความเข้าขาของยูนิต: เก่งเรื่องเดียวกันทุกคน = เพลงคม  เก่งคนละเรื่อง = เวทีครบรส */
+function unitLine(ids) {
+  const K = ids.map(kidById).filter(Boolean); if (K.length < 2) return null; const t = K.map(k => [0, 1, 2, 3].sort((a, b) => k.s[b] - k.s[a])[0]), n = new Set(t).size;
+  if (n === 1) return Object.assign({ song: 5, stage: 0, x: 'คะแนนเพลง +5' }, UN_LINE[t[0]]);
+  if (n === K.length) return { song: 0, stage: 7, n: 'คนละสาย', d: 'ไม่มีใครเก่งเหมือนกันเลย เวทีเลยมีอะไรให้ดูตลอด', x: 'คะแนนเวที +7' };
+  return { song: 2, stage: 2, n: 'ผสมกัน', d: 'มีคนนำ มีคนตาม สลับกันได้', x: 'เพลง +2 เวที +2' };
+}
+const unitFx = g => g && g.unit && unitLine(g.members) || { song: 0, stage: 0 };
+const minOf = g => g.type === 'solo' || g.type === 'duo' ? GTYPES[g.type].min : 2;
+/* ตัดคนที่ออกจากค่าย ปิดวงที่คนไม่พอ และเลื่อนยูนิตขึ้นเป็นวงหลักเมื่อไม่มีวงแม่เหลือ */
+function gTidy() {
+  groups().slice().forEach(g => {
+    g.members = g.members.filter(id => kidById(id));
+    if (g.members.length < minOf(g)) { const o = g.unit && g.members.map(mainOf).find(Boolean), f = Math.round(g.fans * .7); if (o) o.fans += f; else S.fans += f; S.groups = groups().filter(x => x !== g); feed((g.unit ? 'ยูนิต' : 'วง') + ' “' + g.name + '” เหลือคนไม่พอ ต้องพักชื่อไว้', 'bad'); }
+    else ROLES.forEach(([r]) => { if (!g.members.includes(g.roles[r])) g.roles[r] = g.members[0]; });
+  });
+  groups().forEach(g => { if (g.unit && !g.members.some(mainOf)) { delete g.unit; feed('“' + g.name + '” กลายเป็นวงหลักแล้ว', 'good'); } });
+}
+/* ออกจากวง: คืนจำนวนแฟนที่ตามไปด้วย */
+function gLeave(k, g, how) {
+  const n = g.members.length, part = Math.round(g.fans * Math.min(.5, .7 / n)), ok = k.trust >= 60, keep = how === 'open' ? .92 : how === 'quiet' ? .5 : ok ? .85 : .65;
+  g.members = g.members.filter(id => id !== k.id); g.fans -= part;
+  g.members.forEach(id => { const o = kidById(id); if (o) o.trust = clamp(o.trust - (how === 'open' ? 2 : how === 'quiet' ? 6 : 4)); });
+  k.trust = clamp(k.trust - (how === 'open' ? 2 : how === 'quiet' ? 7 : 3)); k.moved = S.day;
+  if (how === 'open') { money(-30000, 'งานแถลงเปลี่ยนวง'); g.members.concat(k.id).forEach(id => { const o = kidById(id); if (o) o.en = clamp(o.en - 8); }); }
+  if (how === 'quiet') S.anti = clamp((S.anti || 0) + 5);
+  feed(k.n + ' ออกจาก “' + g.name + '”', how === 'quiet' ? 'bad' : ''); return Math.round(part * keep);
+}
+function whyNoMove(k, g) {
+  if (!k) return 'ไม่พบคนนี้'; const now = mainOf(k.id); if (g === now) return 'อยู่วงนี้อยู่แล้ว'; if (k.away === 'surv') return 'กำลังอยู่ในรายการ รอกลับมาก่อน';
+  if (S.day - (k.moved == null ? -99 : k.moved) < 14 && now) return 'เพิ่งย้ายมา อีก ' + (14 - S.day + k.moved) + ' วันค่อยย้ายใหม่';
+  if (!g) return now ? '' : 'ยังไม่ได้อยู่วงไหน'; if (g.type === 'solo') return 'โซโลมีได้คนเดียว'; if (g.members.length >= GTYPES[g.type].max) return 'เต็มแล้ว ' + g.members.length + ' คน'; return canJoin(k, g.type) ? '' : 'เจ้าตัวไม่สบายใจกับวงแบบนี้';
+}
+/* ย้ายจริง dest = 0 คือออกมาอยู่คนเดียวก่อน */
+function moveKid(kid, dest, how) {
+  const k = kidById(kid), g = dest ? groupById(dest) : null, from = mainOf(kid); if (whyNoMove(k, g) || how === 'open' && S.money < 30000) return null;
+  const f = from ? gLeave(k, from, how) : 0; if (g) { g.members.push(kid); g.fans += f; k.heart = clamp(k.heart + (from ? 2 : 6)); g.members.forEach(id => { if (id !== kid) addChem(id, kid, 4); }); } else k.fans += f;
+  gTidy(); feed(g ? k.n + ' ย้ายเข้า “' + g.name + '” แฟนตามมา ' + baht(f) + ' คน' : k.n + ' ยังไม่มีวง รอชื่อใหม่', 'good');
+  const b = g && g.members.filter(i => i !== kid).map(kidById).filter(Boolean); return { k, g, from, f, t: how && from ? pick(MV_RES[how]).replace(/\{a\}/g, k.n).replace('เสียใจค่ะ', 'เสียใจ' + (k.g === 'ช' ? 'ครับ' : k.g === 'น' ? '' : 'ค่ะ')) : k.n + ' เซ็นชื่อต่อท้ายใบสมาชิกวง ลายมือเอียงเพราะตื่นเต้น', q: pick(MV_KID), w: b && b.length ? pick(MV_NEW).replace(/\{b\}/g, pick(b).n) : '', gone: from && !groupById(from.id) ? from.name : '' };
+}
+/* เพลงจำชื่อวงที่ปล่อย ยูนิตจะได้มีผลงานของตัวเอง */
+{ const r0 = releaseSong; releaseSong = x => { const p = S.project, gid = p && p.group; const r = r0(x); if (r && r.rec && gid) r.rec.gid = gid; return r; }; }
+/* คิวห้องอัดชนกัน และเตือนห้องล้น */
+{ const a0 = aimDaily; aimDaily = () => { if (studioJobs() > capOf('studio')) { if (S.project) S.project.crowd = (S.project.crowd || 0) + 1; if (S.alb) S.alb.crowd = (S.alb.crowd || 0) + 1; } return a0(); };
+  const t0 = todoL; todoL = () => { const o = t0(); if (!S.started || S.day < 3) return o; [['practice', 2], ['studio', 1], ['nurse', 1]].forEach(([id, u]) => { const R = roomUse(id); if (R && R.over) o.push({ k: 'cap' + id, u, t: ROOM[id].n + 'ไม่พอ ' + R.n + '/' + R.c + ' ' + R.u, x: R.x, b: 'ซื้อห้องเพิ่ม', a: 'bldMore', v: id, room: id }); }); if (S.kids.length >= S.beds && S.beds >= bedMax() && bedMax() < 30 && S.day > 40 && S.money > 600000) o.push({ k: 'capdorm', u: 1, t: 'หอพักเต็ม ' + S.kids.length + '/' + S.beds + ' เตียง', x: CAP_TX.dorm[2], b: 'ดูหอพักห้องใหม่', a: 'bldMore', v: 'dorm', room: 'dorm' }); return o; }; }
 /* ==================================================================
  * เสียงในเกม: เล่นจากเสียงเครื่องดนตรีอัดจริงในแผ่นเดียว (bank) คลื่นสังเคราะห์เป็นแค่ตัวสำรองถ้าถอดรหัสไม่ได้ — ปิดได้ ค่าจำไว้ในเครื่อง
  * ================================================================== */
@@ -14807,7 +14931,7 @@ function renderAudition() {
     <div class="row"><h1 class="disp grow">ออดิชัน</h1><span class="pill">เตียง ${S.kids.length}/${S.beds}</span></div>
     <div class="tk stub small">เงินค่าย <b class="gold">${baht(S.money)}</b> · ${!S.started ? 'รอบแรกมี ' + BAL.gacha.size + ' คน มี 4 ดาวขึ้นไปแน่ 1 คนทุกรอบ · สปินใหม่ฟรี 1 รอบ จากนั้นรอบละ ' + baht(SPIN_FEE) + ' บาท กี่รอบก็ได้ ไม่เสีย Capital · รับได้ ' + BAL.roster.min + '–' + S.beds + ' คน' : 'โอกาส ' + BAL.gacha.tiers.map(t => t.name + ' ' + Math.round(t.p) + '%').join(' · ')}<br><span class="muted">${!S.started ? 'ดูให้ดีก่อนเซ็น ค่าเซ็นกับค่าเลี้ยงดูต่อเดือนมาจากเงินก้อนเดียวกัน' : 'เปิดรอบใช้ Capital ' + roundCost(false) + ' (ได้จากผลงาน ซื้อด้วยเงินไม่ได้) · ค่าเซ็นยังเป็นเงินบาท · ไม่เจอ 4 ดาวขึ้นไป ' + '' + BAL.gacha.pityRounds + ' รอบติด รอบถัดไปการันตี 1 คน (ตอนนี้ ' + S.pity + '/' + BAL.gacha.pityRounds + ') · ใช้เงินในเกมเท่านั้น'}</span></div>
     ${S.started ? `<div class="tk stub small"><button class="row" style="width:100%" data-a="capital"><b class="grow">◆ Capital ${S.capital}/${CFG.capital.max}</b><span class="muted">ที่มา ›</span></button><div style="margin-top:6px">ส่งแมวมองเจาะสาย (+${CFG.capital.cost.scout}) รอบนี้มีคนเด่นสายนั้นแน่ 1 คน</div>${hasRoom('ar') ? `<div class="row wrap">${[['', 'ไม่ส่ง']].concat(SKN.map((n, i) => [String(i), n])).map(([v, n]) => `<button class="chip ${String(UI.scout == null ? '' : UI.scout) === v ? 'on' : ''}" data-a="scout" data-x="${v}">${n}</button>`).join('')}</div>` : '<div class="muted">ต้องมีห้อง A&R ก่อน</div>'}</div>` : ''}
-    ${S.started && S.beds < BAL.roster.max ? `<button class="btn ghost block" data-a="bed" ${S.money < BAL.roster.bedCost ? 'disabled' : ''}>🛏 เพิ่มเตียง 1 (${baht(BAL.roster.bedCost)}) · ค่าเลี้ยงดูเพิ่มต่อคนที่รับ ${baht(Object.values(BAL.money.perIdol).reduce((a, b) => a + b, 0))}/เดือน</button>` : ''}
+    ${S.started && S.beds < bedMax() ? `<button class="btn ghost block" data-a="bed" ${S.money < bedPrice() ? 'disabled' : ''}>🛏 เพิ่มเตียง 1 (${baht(bedPrice())}) · ค่าเลี้ยงดูเพิ่มต่อคนที่รับ ${baht(Object.values(BAL.money.perIdol).reduce((a, b) => a + b, 0))}/เดือน</button>` : ''}
     ${cards ? tierKey() + `<div class="gacha">${cards}</div>` : '<div class="tk center" style="padding:40px 14px"><div style="font-size:46px">🎤</div><b>ม่านยังปิดอยู่</b><div class="small muted">หลังม่านมีห้าคนกำลังท่องเนื้อเพลง</div></div>'}
   </div><div class="foot">
     <button class="btn gold grow" data-a="roll" ${full || !canRoll(scout != null) ? 'disabled' : ''}>${first ? 'เปิดม่าน (ฟรี)' : full ? 'เตียงเต็ม' : !S.started ? (spinCost() ? (canRoll() ? '↻ สปินใหม่ ' + baht(spinCost()) + ' ฿' : 'เก็บเงินไว้เซ็นเด็กก่อน') : '↻ สปินใหม่ ฟรี 1 รอบ') : full ? 'เตียงเต็ม' : S.capital >= cost ? 'เปิดรอบ (◆ ' + cost + ')' : 'ขาดอีก ' + (cost - S.capital) + ' Capital'}</button>
@@ -14877,7 +15001,7 @@ ACTIONS.enter = () => {
   UI.screen = 'game'; UI.tab = 'home'; saveGame(); mountGame(); processQueue();
 };
 ACTIONS.bed = () => { if (!buyBed()) return; SND.play('coin'); saveGame(); toast('เพิ่มเตียงแล้ว รวม ' + S.beds + ' เตียง'); if (UI.screen === 'audition') renderAudition(); else { render(); ACTIONS.finance(); } };
-ACTIONS.reaudition = () => { closeModal(); UI.speed = 0; UI.screen = 'audition'; UI.draws.delete('main'); renderAudition(); };
+ACTIONS.reaudition = () => { if (S.started && S.kids.length >= S.beds && UI.screen === 'game') return ACTIONS.bedOpen(); closeModal(); UI.speed = 0; UI.screen = 'audition'; UI.draws.delete('main'); renderAudition(); };
 
 /* ---------- หน้าค่ายหลัก ---------- */
 const ICON = { town: 'M3 21V10l5-3v14M8 21V4l7-2v19M15 21V9l6 3v9M2 21h20M11 7h1M11 11h1M11 15h1', fan: 'M12 20C5 15 3 11 3 8a4.5 4.5 0 0 1 9-1.5A4.5 4.5 0 0 1 21 8c0 3-2 7-9 12z',
@@ -14969,10 +15093,10 @@ ACTIONS.setPartner = x => { const [a, b] = x.split(':').map(Number); const A = k
 ACTIONS.kid = id => {
   const k = kidById(+id);
   openModal(`<div class="row" style="gap:14px">${idPic(k.look, k.look.t ?? k.tier, k.heart < 40 ? 'sad' : 'happy')}<div class="grow"><h2>${esc(k.n)}</h2>${tierPill(k.look.t ?? k.tier)} <span class="small muted">${k.age} ปี</span><div class="small mint">${esc(k.tag)}</div><div class="small">${lightTag(k.light)}</div><div>${tagHtml(k)}</div></div></div>
-    <div class="tk small">${genderText(k)}${knownWho(k) ? '' : ' · <span class="muted">ยังไม่ได้เล่าเรื่องรสนิยม</span>'}${knownWho(k) && k.who.or !== 'na' ? ' · ' + ORIENT[k.who.or] : ''}${knownWho(k) && k.who.word ? ' · สไตล์' + EXPR[k.who.x] : ''}<br><span class="muted">สบายใจกับวง: ${k.okGroups.map(t => GTYPES[t].tag).concat('SOLO', 'DUO').join(' ')}${groupOf(k.id) ? ' · ตอนนี้อยู่ ' + esc(groupOf(k.id).name) : ''}</span></div>
+    <div class="tk small">${genderText(k)}${knownWho(k) ? '' : ' · <span class="muted">ยังไม่ได้เล่าเรื่องรสนิยม</span>'}${knownWho(k) && k.who.or !== 'na' ? ' · ' + ORIENT[k.who.or] : ''}${knownWho(k) && k.who.word ? ' · สไตล์' + EXPR[k.who.x] : ''}<br><span class="muted">สบายใจกับวง: ${k.okGroups.map(t => GTYPES[t].tag).concat('SOLO', 'DUO').join(' ')}${groupOf(k.id) ? ' · ตอนนี้อยู่ ' + esc(groupOf(k.id).name) + unitsOf(k.id).map(u => ' · ยูนิต ' + esc(u.name)).join('') : ''}</span></div>
     ${starLine(k)}<div class="tk cream small">“${esc(k.line)}”<br><span class="muted">${esc(k.trait)}</span>${k.wish ? `<br><b>อยาก</b>${esc(k.wish)}` : ''}${k.knot ? `<br><b>เรื่องที่ติดอยู่ในใจ</b> ${k.trust >= 45 ? esc(k.knot) : '<span class="muted">ยังไม่สนิทพอจะเล่า (ไว้ใจ 45)</span>'}` : ''}</div>${statBars(k.s)}
     <table class="tb"><tr><td>แรง</td><td>${Math.round(k.en)}/100</td></tr><tr><td>ความไว้ใจ</td><td>${Math.round(k.trust)}</td></tr><tr><td>แฟนส่วนตัว</td><td>${nfmt(k.fans)}</td></tr><tr><td>สัญญา</td><td>${CONTRACTS[k.contract].name}</td></tr><tr><td>สีหน้าช่วงนี้</td><td>${k.heart > 70 ? 'สดใส' : k.heart > 45 ? 'ปกติดี' : k.heart > CFG.mind.leaveBelow ? 'เงียบลง' : 'ไม่ไหวแล้ว'}</td></tr></table>
-    ${(k.look.t ?? k.tier) >= 2 && UI.screen === 'game' ? `<button class="btn gold block" data-a="smReplay" data-x="${k.id}">▶ ดูฉากเปิดตัวอีกครั้ง</button>` : ''}<button class="btn ghost block" data-a="names">เปลี่ยนชื่อในวงการ</button><button class="btn ghost block" data-a="close">ปิด</button>`);
+    ${(k.look.t ?? k.tier) >= 2 && UI.screen === 'game' ? `<button class="btn gold block" data-a="smReplay" data-x="${k.id}">▶ ดูฉากเปิดตัวอีกครั้ง</button>` : ''}${UI.screen === 'game' && groups().length ? `<button class="btn mint block" data-a="gMove" data-x="${k.id}">${mainOf(k.id) ? 'ย้ายวง' : 'หาวงให้'}</button>` : ''}<button class="btn ghost block" data-a="names">เปลี่ยนชื่อในวงการ</button><button class="btn ghost block" data-a="close">ปิด</button>`);
 };
 
 ACTIONS.jobPref = v => { S.jobPref = v; SND.play('tap'); saveGame(); render(); };
@@ -15064,7 +15188,7 @@ ACTIONS.finance = () => {
     ${has('fund') ? `<button class="btn mint block" data-a="fundraise" ${S.day - S.usedFund < 28 && S.usedFund ? 'disabled' : ''}>ระดมทุนฉุกเฉินจากแฟน (เดือนละครั้ง)</button>` : ''}
     <button class="btn gold block" data-a="crew">ทีมงาน ${Object.keys(S.crew || {}).length}/${ROLE_IDS.length} ตำแหน่ง</button><button class="btn ghost block" data-a="names">เปลี่ยนชื่อค่าย วง และเด็ก</button><b>คนในออฟฟิศ (แตะเพื่อสลับคน)</b>${Object.entries(STAFF).filter(([k]) => k === 'acc').map(([k, r]) => `<button class="tk row" style="width:100%;text-align:left" data-a="staff" data-x="${k}"><div class="grow"><span class="tiny muted">${r.role}</span><br><b>${r[S.staff[k]].n}</b><div class="small muted">${r[S.staff[k]].d}</div></div>↻</button>`).join('')}
     <button class="btn gold block" data-a="reaudition">ออดิชันรับเด็กเพิ่ม (เตียง ${S.kids.length}/${S.beds})</button>
-    ${S.beds < BAL.roster.max ? `<button class="btn ghost block" data-a="bed" ${S.money < BAL.roster.bedCost ? 'disabled' : ''}>🛏 เพิ่มเตียง 1 (${baht(BAL.roster.bedCost)})</button>` : ''}
+    ${S.beds < bedMax() ? `<button class="btn ghost block" data-a="bed" ${S.money < bedPrice() ? 'disabled' : ''}>🛏 เพิ่มเตียง 1 (${baht(bedPrice())})</button>` : ''}
     <div class="row"><button class="btn ghost grow" data-a="save">💾 เซฟ</button><button class="btn ghost grow" data-a="sound">เสียง: ${SND.on ? 'เปิด' : 'ปิด'}</button></div>
     <button class="btn ghost block" data-a="close">ปิด</button>
     <button class="btn ghost sm block" data-a="toTitle" style="margin-top:26px">กลับหน้าแรก</button>`);
@@ -15876,11 +16000,10 @@ function unitHtml() { const U = unitCards(), solo = U.every(u => u.l.length === 
 const particleOf = k => k.g === 'ช' ? 'ครับ' : k.g === 'น' ? 'ฮะ' : 'ค่ะ';
 function groupCards() {
   const gs = groups();
-  const list = gs.map(g => `<button class="tk col" style="text-align:left;gap:4px;border-top:3px solid ${g.stamp.color}" data-a="gEdit" data-x="${g.id}"><div class="row"><b class="grow disp">${esc(g.name)}</b><span class="pill who">${GTYPES[g.type].tag}</span></div>
+  const card = g => `<button class="tk col" style="text-align:left;gap:4px;border-top:3px solid ${g.stamp.color}" data-a="gEdit" data-x="${g.id}"><div class="row"><b class="grow disp">${esc(g.name)}</b>${g.unit ? '<span class="pill un">ยูนิต</span>' : ''}<span class="pill who">${GTYPES[g.type].tag}</span></div>
     <div class="row" style="gap:5px">${g.members.map(id => av(kidById(id).look)).join('')}</div>
-    <div class="tiny muted">${ROLES.map(([r, n]) => n + ' ' + esc((kidById(g.roles[r]) || { n: '—' }).n)).join(' · ')}<br>แฟนวง ${nfmt(g.fans)}${g.type === 'duo' ? ' · พลังคู่ ×' + duoMult(g).toFixed(2) : ''}</div></button><button class="tk col" style="gap:5px;text-align:left;margin-top:-4px" data-a="fameOpen" data-x="${g.id}"><div class="row">${fameBadge(g)}<span class="grow"></span><span class="tiny muted">ความดังของวง ›</span></div>${fameBar(g)}</button>`).join('');
-  const free = S.kids.some(k => !groupOf(k.id));
-  return list + (free ? `<button class="btn ${gs.length ? 'ghost' : 'gold'} block" data-a="gNew">✦ ตั้งวง${gs.length ? 'ใหม่' : ' — เลือก GG BB Mix Solo Duo'}</button>` : '') +
+    <div class="tiny muted">${ROLES.map(([r, n]) => n + ' ' + esc((kidById(g.roles[r]) || { n: '—' }).n)).join(' · ')}<br>แฟนวง ${nfmt(g.fans)}${g.type === 'duo' ? ' · พลังคู่ ×' + duoMult(g).toFixed(2) : ''}</div></button><button class="tk col" style="gap:5px;text-align:left;margin-top:-4px" data-a="fameOpen" data-x="${g.id}"><div class="row">${fameBadge(g)}<span class="grow"></span><span class="tiny muted">ความดังของวง ›</span></div>${fameBar(g)}</button>`, used = new Set(), list = gs.filter(g => !g.unit).map(g => { const u = gs.filter(x => x.unit && !used.has(x.id) && x.members.some(i => g.members.includes(i))); u.forEach(x => used.add(x.id)); return card(g) + (u.length ? `<div class="unl">${u.map(card).join('')}</div>` : ''); }).join('');
+  return list + (gs.length ? `<div class="g3"><button data-a="gNew"><b>ตั้งวงใหม่</b></button><button data-a="gUnit"><b>แยกยูนิต</b></button><button data-a="gMove"><b>ย้ายวง</b></button></div>` : `<button class="btn gold block" data-a="gNew">✦ ตั้งวง — เลือก GG BB Mix Solo Duo</button>`) +
     (gs.length ? '' : '<div class="tiny muted center">ยังไม่มีวงก็ทำเพลงได้ แต่เพลง งาน และแฟนจะยังไม่ผูกกับชื่อไหน</div>');
 }
 const GB_STEPS = ['ประเภท', 'สมาชิก', 'ตำแหน่ง', 'ชื่อวง'];
@@ -15892,19 +16015,19 @@ function gbDraw() {
     ok = !!T;
   } else if (d.step === 1) {
     body = `<div class="small muted">${T.n} ใช้ ${T.min === T.max ? T.min : T.min + '–' + T.max} คน เลือกแล้ว ${d.members.length}</div>${d.msg ? `<div class="tk cream small">${d.msg}</div>` : ''}
-      ${S.kids.map(k => { const other = groupOf(k.id), busy = other && other.id !== d.id, on = d.members.includes(k.id);
-        return `<button class="tk row ${on ? 'sel' : ''}" style="width:100%;text-align:left;border-left:4px solid ${k.light};${busy ? 'opacity:.4' : ''}" ${busy ? 'disabled' : ''} data-a="gWho" data-x="${k.id}">${av(k.look)}<div class="grow"><b>${esc(k.n)}</b> <span class="tiny muted">${genderText(k)}</span><div>${tagHtml(k)}</div><div class="tiny muted">${busy ? 'อยู่วง ' + esc(other.name) : k.s.map((v, i) => SKN[i] + ' ' + Math.floor(v)).join(' · ')}</div></div><b>${on ? '✓' : ''}</b></button>`; }).join('')}`;
-    ok = d.members.length >= T.min && d.members.length <= T.max;
+      ${S.kids.map(k => { const other = mainOf(k.id), busy = !d.unit && other && other.id !== d.id, lock = busy && k.away === 'surv', on = d.members.includes(k.id);
+        return `<button class="tk row ${on ? 'sel' : ''}" style="width:100%;text-align:left;border-left:4px solid ${k.light};${lock ? 'opacity:.4' : ''}" ${lock ? 'disabled' : ''} data-a="gWho" data-x="${k.id}">${av(k.look)}<div class="grow"><b>${esc(k.n)}</b> <span class="tiny muted">${genderText(k)}</span><div>${tagHtml(k)}</div><div class="tiny muted">${busy ? `<span class="gold">อยู่ “${esc(other.name)}”${lock ? ' · ติดรายการ' : ' · กดเพื่อย้ายมา'}</span>` : (d.unit ? (other ? 'วงหลัก ' + esc(other.name) : 'ยังไม่มีวงหลัก') + (unitsOf(k.id).filter(u => u.id !== d.id).length ? ' · มียูนิตอยู่แล้ว ' + unitsOf(k.id).filter(u => u.id !== d.id).length : '') + '<br>' : '') + k.s.map((v, i) => SKN[i] + ' ' + Math.floor(v)).join(' · ')}</div></div><b>${on ? '✓' : ''}</b></button>`; }).join('')}${gbWarn(d)}`;
+    ok = !gbDup(d) && d.members.length >= T.min && d.members.length <= T.max;
   } else if (d.step === 2) {
     body = ROLES.map(([r, n]) => `<div class="tk col" style="gap:5px"><b>${n}</b><div class="row wrap">${d.members.map(id => `<button class="chip ${d.roles[r] === id ? 'on' : ''}" data-a="gRole" data-x="${r}:${id}">${esc(kidById(id).n)}</button>`).join('')}</div></div>`).join('');
   } else {
-    body = `<input class="txt" id="in-group" maxlength="20" placeholder="ชื่อวง" value="${esc(d.name)}"><div class="row wrap">${['AURORA', 'ห้องสีรุ้ง', 'SEVENTH LIGHT', 'แสงบ่าย', 'REFRACT'].map(n => `<button class="chip" data-a="gName" data-x="${n}">${n}</button>`).join('')}</div>
+    body = `<input class="txt" id="in-group" maxlength="20" placeholder="${d.unit ? 'ชื่อยูนิต' : 'ชื่อวง'}" value="${esc(d.name)}"><div class="row wrap">${(d.unit ? unNames(d) : ['AURORA', 'ห้องสีรุ้ง', 'SEVENTH LIGHT', 'แสงบ่าย', 'REFRACT']).map(n => `<button class="chip" data-a="gName" data-x="${n}">${n}</button>`).join('')}</div>
       <div class="tk col"><b>ตราของวง</b>${stampEditor(d.stamp, 'gStamp', { text: d.name || 'ชื่อวง' })}</div>`;
   }
-  openModal(`<div class="tiny mint">${d.id ? 'แก้ไลน์อัป' : 'ตั้งวง'} · ${d.step + 1}/4</div><h2 class="disp">${GB_STEPS[d.step]}</h2>
+  openModal(`<div class="tiny mint">${d.id ? 'แก้ไลน์อัป' : d.unit ? 'แยกยูนิต · วงหลักยังอยู่เหมือนเดิม' : 'ตั้งวง'} · ${d.step + 1}/4</div><h2 class="disp">${GB_STEPS[d.step]}</h2>
     ${d.id && d.step === 0 ? '<div class="tk small red">เปลี่ยนคนหรือประเภทจะเสียความไว้ใจและแฟนบางส่วน</div>' : ''}${body}
     <div class="row">${d.step ? '<button class="btn ghost grow" data-a="gStep" data-x="-1">ย้อน</button>' : '<button class="btn ghost grow" data-a="close">ปิด</button>'}<button class="btn grow ${d.step === 3 ? 'gold' : ''}" data-a="${d.step === 3 ? 'gDone' : 'gStep'}" data-x="1" ${ok ? '' : 'disabled'}>${d.step === 3 ? 'ประทับตรา' : 'ถัดไป'}</button></div>
-    ${d.id && d.step === 0 ? '<button class="btn ghost sm block" data-a="gDisband">ยุบวงนี้</button>' : ''}`);
+    ${d.id && d.step === 0 ? '<button class="btn ghost sm block" data-a="gDisband">' + (d.unit ? 'จบยูนิตนี้' : 'ยุบวงนี้') + '</button>' : ''}`);
   $('#sheet').scrollTop = st;
 }
 const gbOpen = d => { UI.speed = 0; UI.gb = Object.assign({ step: 0, msg: '' }, d); gbDraw(); $('#sheet').scrollTop = 0; };
@@ -15914,7 +16037,7 @@ ACTIONS.askType = () => { openModal(`<div class="tiny mint">ก่อนเป�
 ACTIONS.planType = t => { S.planType = t; SND.play('reveal'); ACTIONS.toAudition(); };
 ACTIONS.qGroup = () => { S.queue.shift(); saveGame(); closeModal(); ACTIONS.gNew(); };
 ACTIONS.gNew = () => gbOpen({ id: 0, type: GTYPES[S.planType] ? S.planType : '', members: [], roles: {}, name: '', stamp: Object.assign({}, S.player.stamp) });
-ACTIONS.gEdit = id => { const g = groupById(+id); gbOpen({ id: g.id, type: g.type, members: g.members.slice(), roles: Object.assign({}, g.roles), name: g.name, stamp: Object.assign({}, g.stamp) }); };
+ACTIONS.gEdit = id => { const g = groupById(+id); gbOpen({ id: g.id, unit: g.unit || 0, type: g.type, members: g.members.slice(), roles: Object.assign({}, g.roles), name: g.name, stamp: Object.assign({}, g.stamp) }); };
 ACTIONS.gType = t => { const d = UI.gb; d.type = t; d.members = d.members.filter(id => canJoin(kidById(id), t)).slice(0, GTYPES[t].max); d.msg = ''; SND.play('tap'); gbDraw(); };
 ACTIONS.gWho = id => {
   const d = UI.gb, k = kidById(+id), i = d.members.indexOf(k.id); d.msg = '';
@@ -15933,8 +16056,8 @@ ACTIONS.gStep = v => {
 ACTIONS.gName = n => { UI.gb.name = n; gbDraw(); };
 ACTIONS.gStamp = x => { stampSet(UI.gb.stamp, x); SND.play('tap'); stampKeep('#sheet', gbDraw); };
 ACTIONS.gDone = () => {
-  const d = UI.gb; if (!d.name.trim()) d.name = 'PRISM ' + GTYPES[d.type].tag;
-  askStamp((d.id ? 'ยืนยันไลน์อัป ' : 'ตั้งวง ') + esc(d.name), `<div class="row wrap" style="justify-content:center">${d.members.map(id => av(kidById(id).look, '', 'happy')).join('')}</div><div class="small">${GTYPES[d.type].n} · ${d.members.map(id => esc(kidById(id).n)).join(', ')}</div>`, () => {
+  const d = UI.gb; if (!d.name.trim()) d.name = d.unit ? unNames(d)[1] : 'PRISM ' + GTYPES[d.type].tag;
+  askStamp((d.id ? 'ยืนยันไลน์อัป ' : d.unit ? 'แยกยูนิต ' : 'ตั้งวง ') + esc(d.name), `<div class="row wrap" style="justify-content:center">${d.members.map(id => av(kidById(id).look, '', 'happy')).join('')}</div><div class="small">${GTYPES[d.type].n} · ${d.members.map(id => esc(kidById(id).n)).join(', ')}</div>`, () => {
     const g = saveGroup(d);
     if (g) { SND.play('win'); flash('rgba(154,107,255,.5)'); toast('“' + g.name + '” เกิดแล้ว'); saveGame(); }
     UI.gb = null; render(); processQueue();
@@ -15942,7 +16065,7 @@ ACTIONS.gDone = () => {
 };
 ACTIONS.gDisband = () => {
   const g = groupById(UI.gb.id);
-  askStamp('ยุบวง ' + esc(g.name), '<p>สมาชิกจะจำวันนี้ได้ แฟนวงส่วนหนึ่งจะหายไป เรียกคืนไม่ได้</p>', () => { disbandGroup(g.id); UI.gb = null; saveGame(); render(); });
+  askStamp((g.unit ? 'จบยูนิต ' : 'ยุบวง ') + esc(g.name), g.unit ? '<p>ทุกคนกลับไปอยู่วงหลัก แฟนยูนิต 8 ใน 10 ตามไปวงหลักด้วย</p>' : '<p>สมาชิกจะจำวันนี้ได้ แฟนวงส่วนหนึ่งจะหายไป เรียกคืนไม่ได้</p>', () => { disbandGroup(g.id); UI.gb = null; saveGame(); render(); });
 };
 /* ==================================================================
  * คัตซีนเปิดเรื่อง: เจ็ดฉาก ค่อยๆ เล่าว่าคุณคือใคร
@@ -16429,15 +16552,16 @@ function whereKid(k, i) {
   if (p && p.team.includes(k.id)) { const s = stageNow(p), id = SCENE_ROOM[s.scene]; if (hasRoom(id)) return [id, s.pose]; }
   return ['practice', pose];
 }
-function roomPeople(id) {
-  const R_ = ROOM[id], out = [];
-  if (id === 'office') out.push({ kind: 'me', look: S.player.look, n: S.player.name, pose: 'idle', role: 'โปรดิวเซอร์ เจ้าของค่าย' });
-  R_.roles.forEach(r => [].concat(crewOf(r) || []).forEach(p => out.push({ kind: 'staff', look: BLD_look(p), n: p.n, id: p.id, pose: 'work', role: (JOBROLE[r] || {}).short || '', r })));
-  S.kids.filter(k => !k.away).forEach((k, i) => { const [w, pose] = whereKid(k, i); if (w === id) out.push({ kind: 'kid', look: k.look, light: k.light, n: k.n, id: k.id, pose, mood: k.en < 30 || k.heart < 35 ? 'sad' : k.heart > 72 ? 'happy' : '', fire: k.leave <= 0 && k.plan[dow(S.day)] === 'pair' && chemOf(k.id, k.partner) >= FIRE_AT, en: k.en }); });
+function roomPeople(id0) {
+  const id = roomBase(id0), R_ = ROOM[id], out = [], cps = S.build.rooms.filter(r => roomBase(r.id) === id), at = Math.max(0, cps.findIndex(r => r.id === id0)); let seq = 0;
+  if (id0 === 'office') out.push({ kind: 'me', look: S.player.look, n: S.player.name, pose: 'idle', role: 'โปรดิวเซอร์ เจ้าของค่าย' });
+  if (id0 === id) R_.roles.forEach(r => [].concat(crewOf(r) || []).forEach(p => out.push({ kind: 'staff', look: BLD_look(p), n: p.n, id: p.id, pose: 'work', role: (JOBROLE[r] || {}).short || '', r })));
+  S.kids.filter(k => !k.away).forEach((k, i) => { const [w, pose] = whereKid(k, i); if (w === id && seq++ % cps.length === at) out.push({ kind: 'kid', look: k.look, light: k.light, n: k.n, id: k.id, pose, mood: k.en < 30 || k.heart < 35 ? 'sad' : k.heart > 72 ? 'happy' : '', fire: k.leave <= 0 && k.plan[dow(S.day)] === 'pair' && chemOf(k.id, k.partner) >= FIRE_AT, en: k.en }); });
   return out;
 }
 const BLD_looks = new Map(), BLD_look = p => { let l = BLD_looks.get(p.id); if (!l) BLD_looks.set(p.id, l = staffLook(p)); return l; };
 function roomAlert(id) {
+  const U = roomUse(id); if (U && U.over) return '!';
   if (todoHot().some(x => x.room === id)) return '!';
   if (id === 'studio') return S.project && S.project.releaseDay - S.day <= 4 ? '♪' : '';
   if (id === 'practice') return S.kids.some(k => !k.away && k.leave <= 0 && k.plan[dow(S.day)] === 'pair' && chemOf(k.id, k.partner) >= FIRE_AT) ? '♥' : '';
@@ -16447,8 +16571,8 @@ const compName = () => S.player.label || S.player.company || 'PRISM HOUSE';
 
 /* ---------- ปุ่มของแต่ละห้อง: [ป้าย, data-a, data-x]  เพิ่มแถวได้เลย ปุ่มที่ไม่มี ACTIONS จะไม่ขึ้น ---------- */
 const ROOM_FN = {
-  office: () => [['บัญชีค่าย', 'finance', ''], groups().length ? ['ตั้งวงใหม่', 'gNew', ''] : ['ตั้งวงแรก', 'gNew', ''], ['ดูทุนในวงการ', 'capital', ''], S.surv.history.length || S.surv.last ? ['รายการที่ผ่านมา', 'showPast', ''] : null],
-  dorm: () => [['เพิ่มเตียง', 'bed', ''], ['ตารางพักของเด็ก', 'tab', 'plan']],
+  office: () => [['บัญชีค่าย', 'finance', ''], groups().length ? ['จัดวงและยูนิต', 'gHub', ''] : ['ตั้งวงแรก', 'gNew', ''], ['ดูทุนในวงการ', 'capital', ''], S.surv.history.length || S.surv.last ? ['รายการที่ผ่านมา', 'showPast', ''] : null],
+  dorm: () => [['เตียง ' + S.beds + '/' + bedMax(), 'bedOpen', ''], ['ตารางพักของเด็ก', 'tab', 'plan']],
   practice: () => [['จัดตารางซ้อม', 'tab', 'plan'], ['ครูเต้น', 'crewRole', 'dance'], ['ครูแรป', 'crewRole', 'rap']],
   studio: () => [[S.project ? 'ดูเพลงที่กำลังทำ' : 'ทำเพลงใหม่', 'tab', 'music'], ['โปรดิวเซอร์', 'crewRole', 'producer'], ['คนเขียนเนื้อ', 'crewRole', 'lyricist'], ['ครูร้อง', 'crewRole', 'vocal']],
   dressing: () => [['สไตลิสต์', 'crewRole', 'stylist'], ['ช่างหน้าผม', 'crewRole', 'hmu'], ['ไปหน้าเพลง', 'tab', 'music']],
@@ -16490,7 +16614,7 @@ function mountBuilding(view) {
 /* ขนาดจริง: หนึ่งพิกเซลศิลป์ = K พิกเซลจอ เป็นจำนวนเต็มเสมอ จึงคมทุกเครื่อง */
 function bldFit() {
   const sc = $('#bldScroll'), cv = $('#room'); if (!sc || !sc.clientWidth || !cv) return;
-  const dpr = window.devicePixelRatio || 1, cw = sc.clientWidth, ch = sc.clientHeight, w = BART.world, raw = cw * dpr / w.w, K1 = Math.max(1, raw % 1 > .85 ? Math.ceil(raw) : Math.floor(raw)), big = K1 / dpr >= 1.7, K = BLD.z > 1 ? big ? K1 - 1 : Math.max(K1 + 1, Math.round(K1 * 1.7)) : K1, key = [cw, ch, K, dpr].join();
+  const dpr = window.devicePixelRatio || 1, cw = sc.clientWidth, ch = sc.clientHeight, w = BART.world, raw = cw * dpr / w.w, K1 = Math.max(1, raw % 1 > .85 ? Math.ceil(raw) : Math.floor(raw)), big = K1 / dpr >= 1.7, K = BLD.z > 1 ? big ? K1 - 1 : Math.max(K1 + 1, Math.round(K1 * 1.7)) : K1, key = [cw, ch, K, dpr, w.h].join();
   if (BLD.fit === key) return; const old = BLD.fit && { x: BLD.cam.x + BLD.W / 2, y: BLD.cam.y + BLD.H / 2 }; BLD.fit = key; BLD.K = K; BLD.wide = big; BLD.W = Math.ceil(cw * dpr / K); BLD.H = Math.ceil(ch * dpr / K); cv.width = BLD.W * K; cv.height = BLD.H * K; cv.style.width = cv.width / dpr + 'px'; cv.style.height = cv.height / dpr + 'px';
   const u = K / dpr; BLD.u = u; const sp = $('#bldSpace'); sp.style.width = Math.max(cw, w.w * u) + 'px'; sp.style.height = Math.max(ch, w.h * u) - cv.height / dpr + 'px';
   /* ครั้งแรกวางสายตาไว้ที่ชั้นหนึ่งกับถนน หลังจากนั้นคงจุดกลางเดิม */
@@ -16500,7 +16624,7 @@ function bldCam() { const sc = $('#bldScroll'); if (!sc || !BLD.u) return; const
 /* สถานะตึกคำนวณใหม่เมื่อเกมเปลี่ยน ไม่คำนวณทุกเฟรม */
 function bldState() {
   const rooms = S.build.rooms.map(r => { const people = roomPeople(r.id), old = BLD.rooms.find(o => o.id === r.id), sig = JSON.stringify(people.map(p => [p.id, p.n, p.pose, p.mood, p.fire, p.look])); return { id: r.id, lv: r.lv, f: r.f, x: r.x, alert: roomAlert(r.id), people: old && old.sig === sig ? old.people : people, sig }; });
-  BLD.rooms.forEach(o => { const n = rooms.find(r => r.id === o.id); if (n && n.people === o.people) { n._seat = o._seat; n._booth = o._booth; n._sig = o._sig; n._art = o._art; } }); BLD.rooms = rooms;
+  BART.setFloors(S.build.floors); BLD.rooms.forEach(o => { const n = rooms.find(r => r.id === o.id); if (n && n.people === o.people) { n._seat = o._seat; n._booth = o._booth; n._sig = o._sig; n._art = o._art; } }); BLD.rooms = rooms;
   BLD.opt = { cam: BLD.cam, frac: BLD.frac, name: compName(), stamp: S.player.stamp, day: S.day, fans: totalFans(), rank: compRank(), floors: S.build.floors, rooms, lights: S.kids.map(k => k.light).filter(Boolean), lifters: S.kids.filter(k => !k.away).map(k => k.look), rentText: S.build.floors < FLOORS.length ? 'ให้เช่า ' + baht(FLOORS[S.build.floors].cost) + ' ฿' : '' };
 }
 function bldDraw() {
@@ -16516,7 +16640,7 @@ function bldRender() {
   { const n = Object.keys(RS().jobs).length, i = resIdle().length; setHTML($('#bldRes'), `<b>${n ? n : '◆'}</b><span>${n ? 'กำลังวิจัย' : i ? 'ว่าง ' + i + ' คน' : 'วิจัย'}</span>`); }
   setHTML($('#bldTag'), `<span class="tiny" style="color:${RANKS[entLv() - 1].c};font-weight:900">ระดับค่าย ${entLv()} ›</span><b>${RANKS[entLv() - 1].n}</b><span>ค่าดูแลห้อง ${baht(roomRent())}/เดือน</span>`);
   setHTML($('#bldZ'), (BLD.z > 1) === BLD.wide ? '<b>＋</b><span>ใกล้ขึ้น</span>' : '<b>－</b><span>ทั้งตึก</span>');
-  const mv = $('#bldMove'); mv.hidden = !BLD.move; if (BLD.move) setHTML(mv, `<span>ย้าย <b>${ROOM[BLD.move.id].n}</b><br><i>แตะช่องว่าง หรือห้องที่กว้างเท่ากันเพื่อสลับ</i></span><button class="btn ghost sm" data-a="bldMove" data-x="">เลิกย้าย</button>`);
+  const mv = $('#bldMove'); mv.hidden = !BLD.move; if (BLD.move) setHTML(mv, `<span>ย้าย <b>${roomName(BLD.move.id)}</b><br><i>แตะช่องว่าง หรือห้องที่กว้างเท่ากันเพื่อสลับ</i></span><button class="btn ghost sm" data-a="bldMove" data-x="">เลิกย้าย</button>`);
   const line = next ? `${JOBS[next.tpl].n} อีก ${next.day - S.day} วัน` : S.project ? `“${esc(S.project.title)}” ปล่อยอีก ${S.project.releaseDay - S.day} วัน` : S.feed[0] ? esc(S.feed[0].text) : 'ยังเงียบอยู่ เริ่มจากห้องซ้อมก็ได้';
   { const w = S.surv.state === 'air' && weekOn(), b = $('#bldAir'), on = !!(w && w.auto); if (b) { b.hidden = !on; b.style.display = on ? '' : 'none'; if (on) b.textContent = 'กลับเข้าไปในรายการ วัน' + SHOW_DAYS[w.d]; } }
   setHTML($('#peek'), `<i class="grab"></i><div class="faces">${k.slice(0, BLD.wide ? 10 : 5).map(x => av(x.look, 'mini', x.en < 30 ? 'sad' : '')).join('')}${k.length > (BLD.wide ? 10 : 5) ? `<b>+${k.length - (BLD.wide ? 10 : 5)}</b>` : ''}</div><div class="grow"><b>${next ? 'งานถัดไป' : S.project ? 'กำลังทำเพลง' : 'ข่าวในค่าย'}</b><span>${line}</span></div>${S.chats.length ? `<em>${S.chats.length}<small>ข้อความ</small></em>` : ''}<u class="chev">${BLD.open ? '▾' : '▴'}</u>`);
@@ -16541,28 +16665,28 @@ ACTIONS.bldMove = id => { BLD.move = id ? { id } : null; if (id) SND.play('revea
 function bldMoveTo(h) {
   const id = BLD.move.id, f = h.slot ? h.slot.f : h.room ? h.f : -1, x = h.slot ? h.slot.x : h.x; if (h.room === id || f < 0) return ACTIONS.bldMove('');
   if (!moveRoom(id, f, x)) { SND.play('fail'); return toast(h.room ? 'สลับได้เฉพาะห้องที่กว้างเท่ากัน' : 'ที่ตรงนี้แคบไป ต้องใช้ ' + ROOM[id].w + ' ช่องติดกัน'); }
-  BLD.move = null; BLD.fx = { kind: 'up', id, t0: performance.now() - 1200 }; SND.play('stamp'); buzz(40); saveGame(); render(); toast('ย้าย' + ROOM[id].n + 'แล้ว เด็กๆ เดินผิดชั้นไปอีกสามวัน');
+  BLD.move = null; BLD.fx = { kind: 'up', id, t0: performance.now() - 1200 }; SND.play('stamp'); buzz(40); saveGame(); render(); toast('ย้าย' + roomName(id) + 'แล้ว เด็กๆ เดินผิดชั้นไปอีกสามวัน');
 }
 /* ---------- แผ่นเลือกห้อง ---------- */
 const lvDots = n => [1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('');
 const roomShot = (id, lv, k = 1) => `<canvas class="rshot" data-room="${id}" data-lv="${lv}" width="${ROOM[id].w * 78 - 4}" height="84"></canvas>`;
 const paintShots = () => document.querySelectorAll('#sheet canvas[data-room]').forEach(c => BART.roomPic(c, c.dataset.room, +c.dataset.lv, 1500));
 function bldPicker(f, x) {
-  BLD.pick = { f, x }; const left = HQ_ROOMS.filter(r => !hasRoom(r.id)).map(r => ({ r, why: whyNoBuild(r.id, f == null ? undefined : f, x) })), score = o => !o.why ? 0 : o.why === 'เงินไม่พอ' ? 1 : /ที่ไม่พอ/.test(o.why) ? 2 : 3; left.sort((a, b) => score(a) - score(b) || a.r.rank - b.r.rank || a.r.cost[0] - b.r.cost[0]);
+  BLD.pick = { f, x }; const left = HQ_ROOMS.map(r => ({ r, own: hasRoom(r.id) ? 1 + dupN(r.id) : 0, why: whyNoBuild(r.id, f == null ? undefined : f, x) })), score = o => !o.why ? 0 : o.why === 'เงินไม่พอ' ? 1 : /ที่ไม่พอ/.test(o.why) ? 2 : 3; left.sort((a, b) => (BLD.want === b.r.id) - (BLD.want === a.r.id) || (a.own > 0) - (b.own > 0) || score(a) - score(b) || a.r.rank - b.r.rank || a.r.cost[0] - b.r.cost[0]);
   const lv = BLD.preview || 1;
   openModal(`<div class="row"><h2 class="disp grow">${f == null ? 'สร้างห้องใหม่' : 'ชั้น ' + (f + 1) + ' ว่างอยู่'}</h2><span class="pill">เงินค่าย ${baht(S.money)}</span></div>
     <div class="row lvrow"><span class="small muted grow">ดูหน้าตาห้องตอน</span>${chips([[1, 'เลเวล 1'], [2, '2'], [3, '3']], lv, 'bldLv')}</div>
-    <div class="shop">${left.map(({ r, why }) => `<div class="tk rcard w${r.w} ${why ? 'no' : ''}">${roomShot(r.id, lv)}<div class="col rinfo"><div class="row"><b class="grow">${r.n}</b><span class="pill">${r.w} ช่อง</span></div><div class="tiny muted">${r.d}</div><div class="small"><span class="mint">✦</span> ${r.up[lv - 1]}</div>
-      <div class="row small"><span class="grow">ค่าสร้าง <b class="gold">${baht(r.cost[0])}</b><br><span class="muted">ดูแลเดือนละ ${baht(r.rent[0])}</span></span><button class="btn sm ${why ? 'ghost' : 'gold'}" data-a="bldGo" data-x="${r.id}" ${why ? 'disabled' : ''}>${why ? '' : 'สร้างเลย'}${why || ''}</button></div></div></div>`).join('') || '<div class="tk center">สร้างครบทุกห้องแล้ว<br><span class="small muted">ตึกนี้ไม่มีที่ให้ความเหงาแล้ว</span></div>'}</div>
+    <div class="shop">${left.map(({ r, own, why }, i) => `${own && (!i || !left[i - 1].own) ? '<div class="shoph"><b>ซื้อห้องซ้ำ</b><span>มีกี่ห้องก็ได้ ห้องซ้ำแพงขึ้นห้องละ 30%</span></div>' : !own && i && left[i - 1].own ? '<div class="shoph"><b>ห้องที่ยังไม่มี</b></div>' : ''}<div class="tk rcard w${r.w} ${why ? 'no' : ''}">${roomShot(r.id, lv)}<div class="col rinfo"><div class="row"><b class="grow">${r.n}${own ? ' ' + (own + 1) : ''}</b><span class="pill">${r.w} ช่อง</span></div><div class="tiny muted">${own ? DUP_TX[r.id][1] : r.d}</div><div class="small"><span class="mint">✦</span> ${own ? DUP_TX[r.id][0] : r.up[lv - 1]}</div>${own ? `<div class="tiny gold">ตอนนี้มี ${own} ห้อง${roomUse(r.id) ? ' · ใช้อยู่ ' + roomUse(r.id).n + '/' + roomUse(r.id).c + ' ' + roomUse(r.id).u : ''}</div>` : ROOM_CAP[r.id] ? `<div class="tiny gold">รับได้ ${ROOM_CAP[r.id][lv - 1]} ${CAP_TX[r.id][0]}</div>` : ''}
+      <div class="row small"><span class="grow">ค่าสร้าง <b class="gold">${baht(roomCost(r.id))}</b><br><span class="muted">ดูแลเดือนละ ${baht(r.rent[0] || 3000)}</span></span><button class="btn sm ${why ? 'ghost' : 'gold'}" data-a="bldGo" data-x="${r.id}" ${why ? 'disabled' : ''}>${why ? '' : own ? 'ซื้อเพิ่ม' : 'สร้างเลย'}${why || ''}</button></div></div></div>`).join('') || '<div class="tk center">สร้างครบทุกห้องแล้ว<br><span class="small muted">ตึกนี้ไม่มีที่ให้ความเหงาแล้ว</span></div>'}</div>
     <button class="btn ghost block" data-a="close">ปิด</button>`);
   $('#sheet').classList.add('wide'); paintShots();
 }
 ACTIONS.bldLv = v => { const st = $('#sheet').scrollTop; BLD.preview = +v; SND.play('tap'); bldPicker(BLD.pick.f, BLD.pick.x); $('#sheet').scrollTop = st; };
-ACTIONS.bldSlot = v => { const [f, x] = v.split(':').map(Number); SND.play('tap'); bldPicker(f, x); };
-ACTIONS.bldShop = () => { SND.play('tap'); bldPicker(null, undefined); };
+ACTIONS.bldSlot = v => { BLD.want = ''; const [f, x] = v.split(':').map(Number); SND.play('tap'); bldPicker(f, x); };
+ACTIONS.bldShop = () => { SND.play('tap'); BLD.want = ''; bldPicker(null, undefined); };
 ACTIONS.bldGo = id => {
   const p = BLD.pick || {}, r = p.f == null ? buildRoom(id) : buildRoom(id, p.f, p.x); if (!r) { SND.play('fail'); return; }
-  closeModal(); BLD.preview = 1; BLD.fx = { kind: 'build', id, t0: performance.now() }; SND.play('stamp'); buzz([30, 60, 30, 60, 90]); saveGame(); render(); bldLook(r.f, r.x, ROOM[id].w); setTimeout(() => { SND.play('win'); toast(ROOM[id].n + 'เปิดแล้ว แตะเข้าไปดูได้เลย'); }, 1500);
+  id = r.id; closeModal(); BLD.preview = 1; BLD.fx = { kind: 'build', id, t0: performance.now() }; SND.play('stamp'); buzz([30, 60, 30, 60, 90]); saveGame(); render(); bldLook(r.f, r.x, ROOM[id].w); setTimeout(() => { SND.play('win'); toast(roomName(id) + 'เปิดแล้ว แตะเข้าไปดูได้เลย'); }, 1500);
 };
 /* เลื่อนสายตาไปที่ห้อง */
 function bldLook(f, x = 1.5, w = 1) { const sc = $('#bldScroll'); if (!sc) return; const c = { x: 36 + (x + w / 2) * 78, y: BART.fy(f) + 42 }; sc.scrollTo({ left: (c.x - BLD.W / 2) * BLD.u, top: (c.y - BLD.H / 2) * BLD.u, behavior: 'smooth' }); }
@@ -16583,22 +16707,22 @@ ACTIONS.bldRoom = id => {
 function drawInRoom(id) {
   const r = roomOf(id), R_ = ROOM[id], P = roomPeople(id), why = whyNoUp(id), kids = P.filter(p => p.kind === 'kid'), crew = P.filter(p => p.kind !== 'kid'); BLD.inRoom = id;
   const act = { rest: 'พัก', sing: 'ร้อง', dance: 'เต้น', rap: 'แรป', act: 'ฝึกเสน่ห์', idle: 'รอคิว', sad: 'เหนื่อย' };
-  const fns = (ROOM_FN[id] ? ROOM_FN[id]() : []).concat(id === 'office' ? [['โต๊ะวิจัย', 'resOpen', '']] : R_.roles.filter(q => crewOf(q)).slice(0, 2).map(q => [(JOBROLE[q].short) + 'วิจัย', 'resFor', q])).filter(b => b && roleReady(b[1], b[2])), st = $('#sheet').scrollTop, again = $('#sheet').classList.contains('inroom');
-  const empty = R_.roles.filter(q => JOBROLE[q] && !crewOf(q));
-  openModal(`<div class="irstage"><div class="stagebox"><canvas data-stage="1" width="195" height="150"></canvas></div><button class="irback" data-a="bldOut" aria-label="ออกจากห้อง">‹ ตึก</button><div class="irname"><b>${R_.n}</b><span class="dots">${lvDots(r.lv)}</span></div><div class="irsay">${R_.d}</div></div>
-    <div class="irside">${todoStrip(x => x.room === id)}${fns.length ? `<div class="irfn">${fns.map(([n, a, x], i) => `<button class="btn ${i ? 'ghost' : 'gold'}" data-a="roomGo" data-x="${a}|${esc(x == null ? '' : x)}">${n}</button>`).join('')}</div>` : ''}
+  const fns = (ROOM_FN[roomBase(id)] ? ROOM_FN[roomBase(id)]() : []).concat(id === 'office' ? [['โต๊ะวิจัย', 'resOpen', '']] : R_.roles.filter(q => crewOf(q)).slice(0, 2).map(q => [(JOBROLE[q].short) + 'วิจัย', 'resFor', q])).filter(b => b && roleReady(b[1], b[2])), st = $('#sheet').scrollTop, again = $('#sheet').classList.contains('inroom');
+  const empty = roomNo(id) > 1 ? [] : R_.roles.filter(q => JOBROLE[q] && !crewOf(q));
+  openModal(`<div class="irstage"><div class="stagebox"><canvas data-stage="1" width="195" height="150"></canvas></div><button class="irback" data-a="bldOut" aria-label="ออกจากห้อง">‹ ตึก</button><div class="irname"><b>${roomName(id)}</b><span class="dots">${lvDots(r.lv)}</span></div><div class="irsay">${roomNo(id) > 1 ? DUP_TX[roomBase(id)][1] : R_.d}</div></div>
+    <div class="irside">${todoStrip(x => x.room === id)}${fns.length ? `<div class="irfn">${fns.map(([n, a, x], i) => `<button class="btn ${i ? 'ghost' : 'gold'}" data-a="roomGo" data-x="${a}|${esc(x == null ? '' : x)}">${n}</button>`).join('')}</div>` : ''}${useBar(id)}
     <div class="tk"><b class="small">อยู่ในห้องตอนนี้</b><div class="irppl">${P.map(p => `<button ${p.kind === 'kid' ? `data-a="roomGo" data-x="kid|${p.id}"` : p.kind === 'staff' && p.id ? `data-a="roomGo" data-x="crewRole|${p.r}"` : 'data-a="bldMe"'}>${av(p.look, '', p.mood || '')}<b>${esc(p.n)}</b><span>${p.kind === 'kid' ? act[p.pose] || 'ซ้อม' : p.role}</span></button>`).join('')}${empty.map(q => `<button data-a="roomGo" data-x="crewRole|${q}" class="vac"><div class="av self">ว่าง</div><b>${JOBROLE[q].short}</b><span>หาคน</span></button>`).join('')}${!P.length && !empty.length ? '<span class="small muted">ตอนนี้ไม่มีใคร มีแต่ไฟที่ลืมปิด</span>' : ''}</div></div>
-    <div class="tk col irup"><b class="small">ห้องนี้ทำอะไรได้</b>${R_.up.map((u, i) => `<div class="uprow ${i < r.lv ? 'on' : ''}"><i>${i + 1}</i><span>${u}</span></div>`).join('')}
+    <div class="tk col irup"><b class="small">ห้องนี้ทำอะไรได้</b>${roomNo(id) > 1 ? `<div class="uprow on"><i>＋</i><span>${DUP_TX[roomBase(id)][0]}</span></div><div class="tiny muted">ห้องเสริมเลเวลสูงขึ้น ผลแรงขึ้นครึ่งเท่า</div>` : R_.up.map((u, i) => `<div class="uprow ${i < r.lv ? 'on' : ''}"><i>${i + 1}</i><span>${u}${ROOM_CAP[id] ? ' · รับได้ ' + ROOM_CAP[id][i] + ' ' + CAP_TX[id][0] : ''}</span></div>`).join('')}
       ${r.lv < 3 ? `<div class="row irnext">${roomShot(id, r.lv + 1)}<div class="grow small">เลเวล ${r.lv + 1}<br><b class="gold">${baht(roomCost(id, r.lv + 1))} ฿</b><br><span class="muted tiny">ดูแลเดือนละ ${baht(R_.rent[r.lv])}</span></div></div><button class="btn ${why ? 'ghost' : 'mint'} block" data-a="bldUp" data-x="${id}" ${why ? 'disabled' : ''}>${why || 'ปรับปรุงห้อง'}</button>` : '<div class="small gold center">ห้องนี้สวยที่สุดเท่าที่ตึกจะให้ได้แล้ว</div>'}</div>
-    <button class="btn ghost sm block" data-a="bldMove" data-x="${id}">ย้ายห้องนี้ไปช่องอื่น</button></div>`, () => {});
+    <button class="btn ghost sm block" data-a="bldMove" data-x="${id}">ย้ายห้องนี้ไปช่องอื่น</button>${roomNo(id) > 1 ? `<button class="btn ghost sm block" data-a="bldSell" data-x="${id}" ${whyNoSell(id) ? 'disabled' : ''}>${whyNoSell(id) || 'คืนห้องนี้ ได้เงินกลับ ' + baht(roomBack(id)) + ' ฿'}</button>` : ''}</div>`, () => {});
   /* ท่าตามที่แต่ละคนทำอยู่จริง */
   const sheet = $('#sheet'); sheet.classList.add('inroom'); if (!again) { sheet.classList.add('enter'); setTimeout(() => sheet.classList.remove('enter'), 420); } else sheet.scrollTop = st;
-  const all = crew.slice(0, 3).map(p => ({ look: p.look, pose: p.kind === 'me' ? 'idle' : 'work' })).concat(kids.slice(0, 6 - Math.min(3, crew.length)).map(p => ({ look: p.look, light: p.light, pose: p.pose === 'rest' && id === 'lounge' ? 'idle' : p.pose, fire: p.fire }))), n = all.length || 1, gap = Math.min(38, 168 / n), th = themeOr(R_.scene, 'pro_studio'), acts = all.map((a, i) => Object.assign(a, { x: Math.round(97 + (i - (n - 1) / 2) * gap), y: 138 - (n > 3 && i % 2 ? 9 : 0), phase: i }));
+  const all = crew.slice(0, 3).map(p => ({ look: p.look, pose: p.kind === 'me' ? 'idle' : 'work' })).concat(kids.slice(0, 6 - Math.min(3, crew.length)).map(p => ({ look: p.look, light: p.light, pose: p.pose === 'rest' && roomBase(id) === 'lounge' ? 'idle' : p.pose, fire: p.fire }))), n = all.length || 1, gap = Math.min(38, 168 / n), th = themeOr(R_.scene, 'pro_studio'), acts = all.map((a, i) => Object.assign(a, { x: Math.round(97 + (i - (n - 1) / 2) * gap), y: 138 - (n > 3 && i % 2 ? 9 : 0), phase: i }));
   UI.draws.set('modal', { cv: sheet.querySelector('canvas[data-stage]'), fn: (g, t) => ART.stage(g, 195, 150, t, th, acts, { floor: 100, set: 'fantasy', crowd: 0 }) }); paintShots();
 }
 ACTIONS.bldOut = () => { SND.play('tap'); ACTIONS.close(); };
 ACTIONS.bldMe = () => { SND.play('tap'); toast('กาแฟแก้วนี้แก้วที่สี่แล้วนะ'); };
-ACTIONS.bldUp = id => { if (!upRoom(id)) return SND.play('fail'); const r = roomOf(id); SND.play('win'); buzz([30, 60, 90]); saveGame(); closeModal(); BLD.fx = { kind: 'up', id, t0: performance.now() }; render(); bldLook(r.f, r.x, ROOM[id].w); setTimeout(() => toast(ROOM[id].n + ' เลเวล ' + r.lv + ' กลิ่นสีใหม่ยังไม่จาง'), 1500); };
+ACTIONS.bldUp = id => { if (!upRoom(id)) return SND.play('fail'); const r = roomOf(id); SND.play('win'); buzz([30, 60, 90]); saveGame(); closeModal(); BLD.fx = { kind: 'up', id, t0: performance.now() }; render(); bldLook(r.f, r.x, ROOM[id].w); setTimeout(() => toast(roomName(id) + ' เลเวล ' + r.lv + ' กลิ่นสีใหม่ยังไม่จาง'), 1500); };
 /* แผ่นปกติไม่ควรติดรูปแบบของห้อง */
 { const open0 = openModal, close0 = closeModal, clean = () => $('#sheet').classList.remove('inroom', 'wide', 'enter');
   openModal = (h, f) => { const s = $('#sheet'), keep = s.classList.contains('inroom') && /class="irstage"/.test(h); if (!keep) clean(); open0(h, f); };
@@ -19977,7 +20101,7 @@ Object.assign(ACTIONS, {
   albTrk: i => { const a = S.albD, t = a.tr[+i], K = albTeam(a), W = UI.albW = { i: +i, by: t.by, w: t.w.slice() }; ACTIONS.albTrkR(W); },
   albTrkR: () => { const a = S.albD, W = UI.albW, t = a.tr[W.i], K = albTeam(a), one = W.by === 'solo' || W.by === 'self'; openModal(`<div class="tiny" style="color:${mcOf(t)}">แทร็กที่ ${W.i + 1}</div><h2 class="disp">${esc(t.t)}</h2><div class="tk cream small">${t.old ? 'เพลงนี้ปล่อยไปแล้ว ใช้เวอร์ชันเดิม' : ALB_DEMO[t.i].l}</div>${t.ti ? '<div class="pfn g">★ เพลงนี้คือไตเติล</div>' : '<button class="btn gold block" data-a="albTi">★ ตั้งเป็นไตเติล</button>'}${t.old ? '' : `<b>ใครร้อง</b><div class="opg">${[['all', 'ทั้งวง'], ['solo', 'เดี่ยว'], ['duo', 'คู่'], ['self', 'แต่งเอง']].filter(x => x[0] !== 'duo' || K.length > 1).map(([k, n]) => `<button class="${W.by === k ? 'on' : ''}" data-a="albBy" data-x="${k}">${n}</button>`).join('')}</div>${W.by === 'all' ? '' : `<div class="small muted">${W.by === 'self' ? 'คนนี้เขียนและร้องเอง คาดเดาไม่ได้ แต่แฟนรัก' : W.by === 'duo' ? 'เลือกสองคน' : 'เลือกหนึ่งคน'}</div>${K.slice().sort((x, y) => y.s[t.sk] - x.s[t.sk]).map(k => `<button class="tk row" style="width:100%;text-align:left;${W.w.includes(k.id) ? 'outline:3px solid var(--gold)' : ''}" data-a="albKid" data-x="${k.id}">${av(k.look)}<span class="grow"><b>${esc(k.n)}</b><br><span class="small muted">${SKS[t.sk]} ${Math.round(k.s[t.sk])}${W.by === 'duo' && W.w.length === 1 && W.w[0] !== k.id ? ' · สนิท ' + Math.round(chemOf(W.w[0], k.id)) : ''}</span></span></button>`).join('')}`}`}<button class="btn block" data-a="albTrkOk">ใช้แบบนี้</button>`); paintAll($('#sheet')); },
   albTi: () => { const a = S.albD; a.tr.forEach((t, i) => { t.ti = i === UI.albW.i ? 1 : 0; }); SND.play('star'); saveGame(); albScreen(1); ACTIONS.albTrkR(); },
-  albBy: k => { const W = UI.albW, a = S.albD, t = a.tr[W.i], b = albTeam(a).slice().sort((x, y) => y.s[t.sk] - x.s[t.sk]); W.by = k; W.w = k === 'all' ? a.team.slice() : k === 'duo' ? b.slice(0, 2).map(x => x.id) : [b[0].id]; SND.play('tap'); ACTIONS.albTrkR(); },
+  albBy: k => { if (!S.albD || !UI.albW) return; const W = UI.albW, a = S.albD, t = a.tr[W.i], b = albTeam(a).slice().sort((x, y) => y.s[t.sk] - x.s[t.sk]); W.by = k; W.w = k === 'all' ? a.team.slice() : k === 'duo' ? b.slice(0, 2).map(x => x.id) : [b[0].id]; SND.play('tap'); ACTIONS.albTrkR(); },
   albKid: id => { const W = UI.albW; id = +id; if (W.by === 'duo') { W.w = W.w.includes(id) ? W.w.filter(x => x !== id) : W.w.concat(id).slice(-2); } else W.w = [id]; SND.play('tap'); ACTIONS.albTrkR(); },
   albTrkOk: () => { const W = UI.albW; if (!W || !S.albD || !S.albD.tr[W.i]) { closeModal(); return; } const t = S.albD.tr[W.i]; if (W.by === 'duo' && W.w.length < 2) return toast('เลือกให้ครบสองคน'); if (!t.old) { t.by = W.by; t.w = W.w.slice(); } closeModal(); albKeep(); },
   albCo: x => { const [k, v] = x.split(':'), c = S.albD.cover; c[k] = k === 'po' ? v : +v; SND.play('tap'); albCoRe(); },
@@ -20019,6 +20143,70 @@ function albTab() {
 }
 { const v0 = VIEWS.music; VIEWS.music = () => { if (UI.wiz) return v0(); const on = UI.mTab === 'album', tab = `<button class="chip ${on ? 'on' : ''}" data-a="mTab" data-x="album">อัลบั้ม${albL().length ? ' ' + albL().length : ''}</button>`; if (on) UI.mTab = 'song'; let h; try { h = v0(); } finally { if (on) UI.mTab = 'album'; } const i = h.indexOf('</button>', h.indexOf('data-a="mTab"')) + 9, j = h.indexOf('</div>', i); return on ? h.slice(0, i).replace(/class="chip on"/g, 'class="chip "') + tab + h.slice(i, j) + '</div>' + albTab() : h.slice(0, i) + tab + h.slice(i); };
   const r0 = render; render = (...x) => { const r = r0(...x); if (UI.screen === 'game' && UI.tab === 'music' && UI.mTab === 'album' && !UI.wiz) albDraw($('#view') || document); return r; }; }
+/* ==================================================================
+ * หน้าจอ: จัดวง ย้ายวง แยกยูนิต เตียง และมาตรวัดห้อง
+ * ================================================================== */
+{ const st = document.createElement('style'); st.textContent = `
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.g3 button{min-height:52px;border-radius:14px;background:rgba(255,255,255,.09);color:var(--cream);box-shadow:inset 0 0 0 1.5px #ffffff26;font-size:14.5px;padding:6px 4px}.g3 button:active{background:rgba(255,194,61,.25)}
+.unl{display:grid;gap:8px;padding-left:16px;margin-left:8px;border-left:3px dashed #ffffff33}.unl>button{width:100%}
+.pill.un{background:var(--gold);color:#2a1238}
+.shoph{grid-column:1/-1;padding:14px 2px 2px}.shoph b{display:block;font-size:18px}.shoph span{font-size:13px;color:#cfc2e6}
+.hubc{width:100%;text-align:left;padding:14px;border-radius:16px;background:rgba(255,255,255,.08);color:var(--cream);box-shadow:inset 0 0 0 1.5px #ffffff22;display:block}.hubc b{display:block;font-size:18px;line-height:1.4}.hubc span{display:block;font-size:14px;line-height:1.5;color:#cfc2e6}.hubc:disabled{opacity:.45}.hubc em{font-style:normal;color:var(--gold);font-size:13.5px;display:block;margin-top:3px}
+.useb{padding:12px 14px}.useb .hd{display:flex;gap:8px;align-items:baseline}.useb .hd b:first-child{flex:1}.seats{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}.seats i{flex:1 1 14px;max-width:30px;height:12px;border-radius:4px;background:#ffffff24}.seats i.on{background:#57f2b0}.seats i.ov{background:#ff6b7f}
+.mvrow{display:grid;grid-template-columns:1fr 34px 1fr;gap:6px;align-items:center;text-align:center}.mvrow>div{padding:10px 6px;border-radius:14px;background:rgba(255,255,255,.08);min-width:0}.mvrow .av{margin:0 auto}.mvrow u{text-decoration:none;font-size:26px;color:var(--gold)}
+@media(min-width:700px){.g3 button{font-size:17px;min-height:60px}.hubc b{font-size:21px}.hubc span{font-size:16px}.hubc em{font-size:15.5px}.shoph b{font-size:21px}.shoph span{font-size:15.5px}}`; document.head.appendChild(st); }
+/* ---------- มาตรวัดห้อง ---------- */
+function useBar(id) {
+  const b = roomBase(id), R = roomUse(b); if (!R) return ''; const m = Math.max(R.n, R.c);
+  return `<div class="tk useb"><div class="hd"><b class="small">${R.t}${dupN(b) ? ' (รวมทุก' + ROOM[b].n + ')' : ''}</b><b class="${R.over ? 'red' : 'mint'}">${R.n}/${R.c} ${R.u}</b></div><div class="seats">${[...Array(Math.min(m, 40)).keys()].map(i => `<i class="${i < Math.min(R.n, R.c) ? 'on' : i >= R.c ? 'ov' : ''}"></i>`).join('')}</div>${R.over || b === 'dorm' && R.full ? `<div class="small" style="margin-top:7px">${R.x}</div>` : ''}${R.full ? `<button class="btn mint sm block" data-a="bldMore" data-x="${b}" style="margin-top:8px">ซื้อ${ROOM[b].n}เพิ่ม ${baht(roomCost(b))} ฿</button>` : ''}</div>`;
+}
+/* ---------- จัดวง ---------- */
+const gbDup = d => !!d.unit && groups().some(g => g.id !== d.id && sameSet(g.members, d.members));
+const unNames = d => { const g = mainOf(d.members[0]), i = (d.members.reduce((a, b) => a + b, 0) + d.members.length) % UN_NAMES.length; return [0, 1, 2, 3, 4].map(n => UN_NAMES[(i + n * 3) % UN_NAMES.length].replace('{g}', g ? g.name : 'พวกเรา').slice(0, 20)); };
+function gbWarn(d) {
+  if (gbDup(d)) return '<div class="tk small red">มีวงที่คนชุดนี้อยู่แล้ว ลองเพิ่มหรือลดสักคน</div>';
+  if (d.unit) { const L = unitLine(d.members); return L ? `<div class="tk cream small"><b>${L.n}</b> ${L.d}<br><b>${L.x}</b> เมื่อปล่อยเพลงในชื่อยูนิต · ค่าดูแลเดือนละ 6,000 ฿</div>` : d.members.length ? '<div class="tk small muted">ยูนิตคนเดียวได้ เลือกแบบโซโล แล้ววงหลักยังอยู่เหมือนเดิม</div>' : ''; }
+  const by = new Map(); d.members.forEach(id => { const o = mainOf(id); if (o && o.id !== d.id) by.set(o, (by.get(o) || 0) + 1); });
+  return by.size ? `<div class="tk small"><b class="gold">มีคนย้ายมาจากวงอื่น</b>${[...by].map(([g, n]) => { const l = g.members.length - n; return `<br>“${esc(g.name)}” จะเหลือ ${l} คน${l < minOf(g) ? ' <span class="red">ต้องพักชื่อวง</span>' : ''}`; }).join('')}<br><span class="muted">แฟนบางส่วนตามมา ความไว้ใจลดนิดหน่อย ถ้าไม่อยากให้ใครออกจากวงเดิม ใช้ “แยกยูนิต” แทน</span></div>` : '';
+}
+Object.assign(ACTIONS, {
+  gHub: () => { SND.play('tap'); const n = groups().filter(g => !g.unit).length, u = groups().length - n; openModal(`<h2 class="disp">จัดวง</h2><div class="small muted">ตอนนี้มี ${n} วง ${u} ยูนิต · ตั้งเพิ่มได้เรื่อยๆ</div>
+    <button class="hubc" data-a="gNew"><b>ตั้งวงใหม่</b><span>คนที่ยังว่าง หรือดึงคนจากวงอื่นมาก็ได้</span><em>เด็กที่ยังไม่มีวง ${S.kids.filter(k => !mainOf(k.id)).length} คน</em></button>
+    <button class="hubc" data-a="gUnit"><b>แยกยูนิต</b><span>จับกลุ่มเล็กออกเพลงในชื่อใหม่ โดยทุกคนยังอยู่วงหลัก ข้ามวงกันได้</span><em>ออกเพลงในชื่อยูนิต วงหลักได้ความดังไปครึ่งหนึ่งด้วย</em></button>
+    <button class="hubc" data-a="gMove" ${n ? '' : 'disabled'}><b>ย้ายวง</b><span>ย้ายหนึ่งคนไปอยู่อีกวง แฟนจะตามไปแค่ไหน อยู่ที่ว่าเราบอกยังไง</span></button><button class="btn ghost block" data-a="close">ปิด</button>`); },
+  gUnit: () => { const m = groups().find(g => !g.unit); gbOpen({ id: 0, unit: 1, type: 'duo', members: [], roles: {}, name: '', stamp: Object.assign({}, (m || S.player).stamp) }); },
+  gMove: id => {
+    SND.play('tap'); UI.speed = 0; if (id) return ACTIONS.gMoveTo(id);
+    openModal(`<div class="tiny mint">ย้ายวง · 1/3</div><h2 class="disp">ใครจะย้าย</h2>${S.kids.map(k => { const g = mainOf(k.id), w = k.away === 'surv' ? 'กำลังอยู่ในรายการ' : ''; return `<button class="tk row" style="width:100%;text-align:left;border-left:4px solid ${k.light}" data-a="gMoveTo" data-x="${k.id}" ${w ? 'disabled' : ''}>${av(k.look)}<div class="grow"><b>${esc(k.n)}</b><div class="small muted">${w || (g ? 'อยู่ ' + esc(g.name) : 'ยังไม่มีวง')}</div></div><b>›</b></button>`; }).join('')}<button class="btn ghost block" data-a="close">ปิด</button>`); $('#sheet').scrollTop = 0;
+  },
+  gMoveTo: id => {
+    const k = kidById(+id); if (!k) return; const now = mainOf(k.id), L = groups().filter(g => !g.unit && g !== now); UI.gm = { k: k.id }; SND.play('tap');
+    const row = (g, n, d, x) => { const w = whyNoMove(k, g); return `<button class="hubc" data-a="gMoveHow" data-x="${x}" ${w ? 'disabled' : ''}><b>${n}</b><span>${d}</span>${w ? `<em>${w}</em>` : ''}</button>`; };
+    openModal(`<div class="tiny mint">ย้ายวง · 2/3</div><h2 class="disp">${esc(k.n)} จะไปอยู่ไหน</h2><div class="small muted">${now ? 'ตอนนี้อยู่ “' + esc(now.name) + '” ' + now.members.length + ' คน' + (now.members.length - 1 < minOf(now) ? ' ถ้าย้ายออก วงนี้ต้องพักชื่อ' : '') : 'ยังไม่มีวง'}</div>
+      ${L.map(g => row(g, esc(g.name), GTYPES[g.type].n + ' · ' + g.members.map(i => esc((kidById(i) || { n: '' }).n)).join(', '), g.id)).join('')}${now ? row(null, 'ยังไม่เข้าวงไหน', 'ออกมาพักคิดก่อน แล้วค่อยตั้งวงใหม่', 0) : ''}${L.length ? '' : '<div class="tk small">ยังไม่มีวงอื่นให้ย้ายไป ตั้งวงใหม่แล้วดึงคนนี้ไปได้เลย</div><button class="btn gold block" data-a="gNew">ตั้งวงใหม่</button>'}<button class="btn ghost block" data-a="gMove">เลือกคนอื่น</button>`); $('#sheet').scrollTop = 0;
+  },
+  gMoveHow: x => {
+    const k = kidById(UI.gm.k), g = +x ? groupById(+x) : null, now = mainOf(k.id); if (whyNoMove(k, g)) return; UI.gm.g = +x; if (!now) return ACTIONS.gMoveDo('self'); SND.play('reveal');
+    openModal(`<div class="tiny mint">ย้ายวง · 3/3</div><h2 class="disp">จะบอกแฟนยังไง</h2><div class="mvrow"><div class="small">“${esc(now.name)}”</div><u>→</u><div class="small">${av(k.look)}<b>${g ? '“' + esc(g.name) + '”' : 'ยังไม่มีวง'}</b></div></div>
+      ${MV_HOW.map(([id, n, d, e]) => { const w = id === 'open' && S.money < 30000; return `<button class="hubc" data-a="gMoveDo" data-x="${id}" ${w ? 'disabled' : ''}><b>${n}</b><span>${d}</span><em>${e}${id === 'self' ? ' (ตอนนี้ ' + Math.round(k.trust) + ')' : ''}</em></button>`; }).join('')}<button class="btn ghost block" data-a="gMoveTo" data-x="${k.id}">ย้อน</button>`); $('#sheet').scrollTop = 0;
+  },
+  gMoveDo: how => {
+    const m = UI.gm, r = m && moveKid(m.k, m.g, how); if (!r) return SND.play('fail'); UI.gm = null; SND.play('stamp'); buzz([30, 50, 80]); saveGame(); render();
+    const L = r.g ? r.g.members.map(kidById).filter(Boolean) : [r.k]; openModal(`<h2 class="disp">${r.g ? '“' + esc(r.g.name) + '” ตอนนี้มี ' + L.length + ' คน' : esc(r.k.n) + ' ยังไม่มีวง'}</h2><div class="row wrap" style="justify-content:center;gap:10px">${L.map(k => av(k.look, '', k === r.k ? 'happy' : '')).join('')}</div><div class="tk cream">${esc(r.t)}</div><div class="tk"><b>${esc(r.k.n)}</b><br>${r.q}</div>${r.w ? `<div class="tk small">${esc(r.w)}</div>` : ''}${r.from ? `<div class="small mint">แฟนตามมา ${baht(r.f)} คน</div>` : ''}${r.gone ? `<div class="small red">“${esc(r.gone)}” เหลือคนไม่พอ พักชื่อไว้ก่อน</div>` : ''}<button class="btn gold block" data-a="close">ไปซ้อมกัน</button>`); $('#sheet').scrollTop = 0;
+  },
+  /* ---------- เตียงและหอพัก ---------- */
+  bedOpen: () => {
+    UI.speed = 0; SND.play('tap'); const full = S.kids.length >= S.beds, cap = S.beds >= bedMax(), rm = hasRoom('dorm') && bedMax() < 30, c = roomCost('dorm');
+    openModal(`<h2 class="disp">เตียงในหอพัก</h2><div class="tk row"><div class="grow"><span class="small muted">เด็กในบ้าน</span><br><b class="disp" style="font-size:28px">${S.kids.length} คน</b></div><div class="grow"><span class="small muted">เตียงที่มี</span><br><b class="disp gold" style="font-size:28px">${S.beds} เตียง</b></div></div>${useBar('dorm').replace(/<button[\s\S]*?<\/button>/, '')}
+      <div class="small muted">รับศิลปินได้เท่าจำนวนเตียง เตียงวางได้เท่าที่หอพักมีที่</div>
+      <button class="hubc" data-a="bedBuy" ${cap || S.money < bedPrice() ? 'disabled' : ''}><b>ซื้อเตียง 1 เตียง · ${baht(bedPrice())} ฿</b><span>${cap ? 'หอพักไม่มีที่วางแล้ว ซื้อห้องหอพักเพิ่มก่อน' : 'รับศิลปินเพิ่มได้อีก 1 คน'}</span>${!cap && S.money < bedPrice() ? '<em>เงินไม่พอ</em>' : ''}</button>
+      ${rm ? `<button class="hubc" data-a="bldMore" data-x="dorm"><b>ซื้อห้องหอพักเพิ่ม · ${baht(c)} ฿</b><span>วางเตียงได้อีก 6 เตียง แถมให้ 1 เตียง</span></button>` : ''}
+      ${full ? '' : `<button class="btn gold block" data-a="reaudition">ไปสุ่มศิลปิน · ว่าง ${S.beds - S.kids.length} เตียง</button>`}<button class="btn ghost block" data-a="close">ปิด</button>`);
+  },
+  bedBuy: () => { if (!buyBed()) return SND.play('fail'); SND.play('coin'); saveGame(); render(); toast('เตียงใหม่มาแล้ว รวม ' + S.beds + ' เตียง'); ACTIONS.bedOpen(); },
+  bldMore: id => { closeModal(); UI.tab = 'home'; render(); BLD.want = id; if (whyNoBuild(id) && /ที่ไม่พอ/.test(whyNoBuild(id))) toast('ตึกเต็มแล้ว เช่าชั้นเพิ่ม หรือย้ายห้องให้มีช่องติดกัน'); bldPicker(null, undefined); $('#sheet').scrollTop = 0; },
+  bldSell: id => { const v = roomBack(id), n = roomName(id); askStamp('คืน' + n, `<p>ได้เงินกลับ ${baht(v)} บาท ของในห้องต้องขนออกวันนี้</p>`, () => { if (sellRoom(id) === false) SND.play('fail'); else toast('คืน' + n + 'แล้ว'); saveGame(); render(); }); }
+});
 /* จอกว้างตั้งแต่ 700px: ขยายตัวหนังสือเล็กทุกสไตล์ขึ้นอีกขั้น โดยไม่แตะสไตล์ที่ตั้งขนาดสำหรับจอกว้างไว้แล้ว */
 { const own = new Set(), rd = (l, f) => { for (let i = 0; i < l.length; i++) f(l[i], i); }; const sheets = [...document.styleSheets].filter(s => s.ownerNode && s.ownerNode.tagName === 'STYLE');
   sheets.forEach(s => rd(s.cssRules, r => { if (r.media && /min-width/.test(r.conditionText)) rd(r.cssRules, q => q.style && q.style.fontSize && q.selectorText.split(',').forEach(x => own.add(x.trim()))); }));
