@@ -7,3 +7,5 @@
 ## เสียง
 
 เพลงและเสียงประกอบทำขึ้นใหม่สำหรับเกมนี้ จากเสียงเครื่องดนตรีอัดจริง: VSCO 2 CE, VCSL, Karoryfer Samples, Virtuosity Drums (CC0) และ jRhodes3d โดย J. Learman (CC BY)
+
+เพลง Afternoon at the Agency สร้างด้วย Gemini
