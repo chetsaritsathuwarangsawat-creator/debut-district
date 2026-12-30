@@ -18800,8 +18800,8 @@ const SND = (() => {
   function ctx() {
     if (!on) return null;
     try {
-      if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; ac = new C(); master = ac.createGain(); master.gain.value = .5; const cp = ac.createDynamicsCompressor(); cp.threshold.value = -14; cp.ratio.value = 3; cp.attack.value = .004; cp.release.value = .16; master.connect(cp); cp.connect(ac.destination); }
-      if (ac.state === 'suspended') ac.resume();
+      if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; /* iPhone/iPad: ให้เสียงเกมออกแม้เปิดโหมดเงียบ (ปิดได้จากปุ่มเสียงในเกม) */ try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} ac = new C(); master = ac.createGain(); master.gain.value = .5; const cp = ac.createDynamicsCompressor(); cp.threshold.value = -14; cp.ratio.value = 3; cp.attack.value = .004; cp.release.value = .16; master.connect(cp); cp.connect(ac.destination); }
+      /* iOS มีสถานะ interrupted หลังรับสายหรือสลับแอป */ if (ac.state !== 'running' && ac.state !== 'closed') { const q = ac.resume(); if (q && q.catch) q.catch(() => {}); }
       return ac;
     } catch (e) { return null; }
   }
