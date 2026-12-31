@@ -14886,7 +14886,7 @@ function closeSeason(res, debut) {
   const v = S.surv; shipHome();
   v.history.push({ season: v.season, side: v.side, fmt: v.fmt, arc: v.arc && v.arc.id, end: v.arc && v.arc.end, debut, entrants: v.entrants.map(e => (kidById(e.kid) || {}).n) });
   v.entrants.forEach(e => { const k = kidById(e.kid); if (k && k.away === 'surv') k.away = null; });
-  v.state = 'open'; v.entrants = []; v.season++; v.airDay = S.day + 99; v.cur = null; v.bought = false; v.waited = false; planInvite(v, S.day, 78, 112); v.drawn = 0;
+  v.state = 'open'; v.entrants = []; v.season++; v.airDay = S.day + 99; v.cur = null; v.bought = false; v.waited = false; planInvite(v, S.day, 78, 112); v.callAt = S.day + 45; v.drawn = 0;
   if (res) { res.done = true; res.debut = debut; }
 }
 
@@ -15622,7 +15622,7 @@ function inviteHow() {
 const secretKid = () => sideKids().filter(k => !k.away && consents(k)).sort((a, b) => b.s[3] - a.s[3])[0];
 function inviteAccept() { const v = S.surv; v.invited = true; v.pickBy = S.day + 5; }
 function inviteLater() { S.surv.inviteDay = S.day + 3; S.surv.waited = true; }
-function inviteDecline() { const v = S.surv; planInvite(v, S.day, 50, 70); v.drawn = 0; v.waited = false; v.hows = (v.hows || []).concat(v.how); v.season++; feed('ปฏิเสธ “' + SV().meta.show + '” ซีซันนี้ เด็กซ้อมต่อที่ค่าย'); }
+function inviteDecline() { const v = S.surv; planInvite(v, S.day, 50, 70); v.drawn = 0; v.waited = false; v.hows = (v.hows || []).concat(v.how); v.season++; v.callAt = S.day + 14; feed('ปฏิเสธ “' + SV().meta.show + '” ซีซันนี้ เด็กซ้อมต่อที่ค่าย'); }
 /* เปิดตัวในราวหนึ่งสัปดาห์ ตรงวันจันทร์เพราะรายการถ่าย จ.–ส. */
 const nextAirDay = () => { let d = S.day + 7; const off = dow(d); d += off <= 3 ? -off : 7 - off; return d; };
 
@@ -15773,14 +15773,27 @@ function sideMiss(v) {
   const D = sideOf(v); if (!v.ask) { v.ask = 1; Q({ kind: 'info', title: D.full + 'เปิดรับแล้ว', text: 'คุณวีโทรมาถามหาเด็ก แต่รอบนี้เป็นซีซันของ' + D.n + ' ในค่ายยังไม่มีใครลงได้ รับสมัครถึง ' + dL(v.send) + ' ถ้าออดิชันได้คนทันก่อนวันนั้น เขาจะโทรมาอีก' }); }
   if (S.day + 4 > (v.send || 0)) { feed(D.full + 'ปิดรับสมัครแล้ว รอบนี้ค่ายเราไม่มีใครลง'); planInvite(v, S.day, 20, 40); v.drawn = 0; feed('รอบถัดไปคือ ' + sideOf(v).full + ' ราว' + sideWhen(v)); } else v.inviteDay = S.day + 4;
 }
+/* นัดซีซันแรก: ไม่ต้องรอช่วงต้นปีหรือปลายปี เลือกฝั่งที่ในค่ายมีคนลงได้ */
+const SURV_FROM = 36;
+function survFirst(v) {
+  const y = calOf(Math.max(1, S.day)).y, m = sideKids('m').length, f = sideKids('f').length, s = !m && f ? 'f' : 'm'; v.sdone = {}; v.flip = {}; v.invited = false; v.side = s; v.skey = y + s;
+  v.inviteDay = Math.max(S.day + rint(2, 4), S.ch2 ? SURV_FROM + rint(0, 5) : 0); v.send = v.inviteDay + 60; v.ask = 0;
+}
+/* โทรหาคุณวีเอง: เลื่อนสายให้มาพรุ่งนี้ */
+const survCallWhy = () => { const v = S.surv; return v.state !== 'open' || v.invited || v.entrants.length ? 'คุยกันอยู่แล้ว' : !survSongDay() ? 'ต้องมีเพลงของตัวเองก่อน' : S.day < survSongDay() ? 'รอให้เพลงแรกออกครบสองสัปดาห์ อีก ' + (survSongDay() - S.day) + ' วัน' : chLock('surv') ? 'รายการยังไม่เปิดรับ อีก ' + Math.max(1, SURV_FROM - S.day) + ' วัน' : v.inviteDay - S.day <= 1 ? 'เขาจะโทรมาพรุ่งนี้อยู่แล้ว' : S.day < (v.callAt || 0) ? 'เพิ่งจบเรื่องกับรายการไป อีก ' + (v.callAt - S.day) + ' วันค่อยโทร' : !sideKids('m').length && !sideKids('f').length ? 'ในค่ายยังไม่มีใครลงได้' : ''; };
+function survCall() { const v = S.surv; if (survCallWhy()) return false; if (!sideKids().length) v.side = v.side === 'm' ? 'f' : 'm'; v.inviteDay = S.day + 1; v.send = Math.max(v.send || 0, S.day + 40); v.callAt = S.day + 40; return true; }
 /* เรียกทุกวันจาก tick */
 function survivalDay() {
   const v = S.surv;
   rivalPerks();
   if (v.inviteDay == null) upgradeShow(S);
   /* ต้องมีเพลงที่ปล่อยแล้วหนึ่งเพลง และผ่านไปสองสัปดาห์ รายการถึงจะโทรมา */
-  if (!v.ready) { if ((survSongDay() && S.day >= survSongDay()) || S.day > (S.songs.length ? 75 : 45) || v.history.length || v.entrants.length || v.state !== 'open') { v.ready = 1; if (!v.history.length && v.state === 'open' && !v.entrants.length && !v.invited) { planInvite(v, S.day, 0, 1); feed((survSongDay() ? 'เพลงแรกออกมาสองสัปดาห์แล้ว ' : '') + 'มีคนจากรายการแอบถามเบอร์ค่ายเรา ' + sideOf(v).full + ' จะโทรมาราว' + sideWhen(v), 'good'); } } else return; }
+  if (!v.ready) { if ((survSongDay() && S.day >= survSongDay()) || S.day > (S.songs.length ? 75 : 45) || v.history.length || v.entrants.length || v.state !== 'open') { v.ready = 1; v.fx1 = 1; if (!v.history.length && v.state === 'open' && !v.entrants.length && !v.invited) { survFirst(v); feed((survSongDay() ? 'เพลงแรกออกมาสองสัปดาห์แล้ว ' : '') + 'มีคนจากรายการแอบถามเบอร์ค่ายเรา ' + sideOf(v).full + ' จะโทรมาราว' + sideWhen(v), 'good'); } } else return; }
+  /* เซฟที่โดนนัดซ้ำจนซีซันแรกหายไป: ยังไม่เคยมีสายเลย ให้นัดใหม่เร็วๆ นี้ */
+  if (!v.fx1) { v.fx1 = 1; if (v.state === 'open' && !v.history.length && !v.entrants.length && !v.invited && !(v.hows || []).length) survFirst(v); }
   if (v.state === 'open') {
+    /* ถึงวันแล้วแต่ฝั่งที่นัดไว้ไม่มีใครลงได้ ถ้าอีกฝั่งลงได้ก็เปิดฝั่งนั้น */
+    if (!v.invited && !v.entrants.length && S.day >= v.inviteDay && S.kids.length && !sideKids().length) { const o = v.side === 'm' ? 'f' : 'm'; if (sideKids(o).length) { v.side = o; v.ask = 0; if ((v.send || 0) < S.day + 10) v.send = S.day + 40; } }
     if (v.entrants.length) { if (S.day >= v.airDay) startSeason(); }
     else if (v.invited) { if (S.day > v.pickBy) { feed('หมดเวลาส่งรายชื่อ “' + SV().meta.show + '” ที่ว่างของเราไปอยู่กับค่ายอื่นแล้ว'); v.hows = (v.hows || []).concat(v.how); v.season++; planInvite(v, S.day, 50, 70); v.drawn = 0; } }
     else if (S.day >= v.inviteDay && S.kids.length && !sideKids().length) { sideMiss(v); }
@@ -16949,7 +16962,7 @@ function aotyWin(q) { const i = q.L.findIndex(x => x.me), a = albL().find(x => x
 const sideFlip = y => { const v = S.surv, w = v.flip || (v.flip = {}); if (w[y] == null) { const K = activeKids(), m = K.some(k => okSide(k, 'm')), f = K.some(k => okSide(k, 'f')); if (!K.length) return 0; if ((v.sdone || {})[y + 'm'] || (v.sdone || {})[y + 'f']) w[y] = 0; else w[y] = !m && f ? 1 : 0; } return w[y]; };
 sideSlot = (v, from) => { const done = v.sdone || (v.sdone = {}), y0 = calOf(Math.max(1, from)).y; for (let y = y0; y < y0 + 3; y++) { const fl = v === (S && S.surv) ? sideFlip(y) : 0; for (const [s, w] of fl ? [['f', 'm'], ['m', 'f']] : [['m', 'm'], ['f', 'f']]) { if (done[y + s]) continue; const a = dayNo(y, ...SIDES[w].a), b = dayNo(y, ...SIDES[w].b); if (from > b) continue; return { side: s, key: y + s, day: from > a ? from : a + rint(0, 18), end: b }; } } return { side: 'm', key: '', day: from, end: from + 60 }; };
 { const p0 = planInvite; planInvite = (v, from, lo, hi) => { const y = calOf(Math.max(1, from)).y; if (v.flip && !Object.keys(v.sdone || {}).some(k => k.startsWith(y))) delete v.flip[y]; return p0(v, from, lo, hi); }; }
-const sidePart = s => { const y = calOf(Math.max(1, S.day)).y, f = (S.surv.flip || {})[y]; return (s === 'm') !== !!f ? 'ต้นปี' : 'ปลายปี'; };
+const sidePart = () => { const m = calOf(Math.max(1, S.day)).m; return m < 4 ? 'ต้นปี' : m < 8 ? 'กลางปี' : 'ปลายปี'; };
 
 /* ---------- พรีออเดอร์ พิมพ์เพิ่ม ระบายของ รีแพ็กเกจ ---------- */
 const albCut = a => .62 * avg(albTeam(a).map(k => CONTRACTS[k.contract].share).concat(albTeam(a).length ? [] : [.65]));
@@ -18217,7 +18230,7 @@ function demoSong(ids, id, center) {
  * S.wk = { n เด้งไปแล้วสัปดาห์นี้, last วันที่เด้งล่าสุด, sum วันสรุปล่าสุด }   เรื่องที่รอเก็บใน FL().hold เหมือนเดิม
  * S.fw = { t0, s:{แหล่ง:จำนวน}, L:[สัปดาห์ก่อนๆ] }  แฟนมาจากไหน หายเพราะอะไร
  * ================================================================== */
-const WK_NOW = new Set('op1 op2 op3 op4 first1 demo release released stgday conday conpre onair lineup weekSum seasonEnd half finAsk bigBill broke guard last lastEnd lowWarn debNight debSong debHi askGroup win award duel lumen y2th vow vowDone again albRel albSum bye leave gift freeSong wkSum knLate loveNo year2 aoty finShow tourHi spDuel cr crNews knEv'.split(' '));
+const WK_NOW = new Set('invite op1 op2 op3 op4 first1 demo release released stgday conday conpre onair lineup weekSum seasonEnd half finAsk bigBill broke guard last lastEnd lowWarn debNight debSong debHi askGroup win award duel lumen y2th vow vowDone again albRel albSum bye leave gift freeSong wkSum knLate loveNo year2 aoty finShow tourHi spDuel cr crNews knEv'.split(' '));
 const WK_SOON = { stgcall: 2, leak: 3, fandrama: 2, poach: 4, vacEv: 2, ownpop: 2, ownlive: 0, stgdil: 1, prod: 3, raise: 6, bait: 4, aimDone: 5, invite: 3, shw: 3, trQuit: 4, ctTable: 5, starUp: 6, actEv: 4, spInv: 5, vacInvite: 4 };
 const WK_KEEP = new Set(['labFork', 'aimPick', 'aimDone', 'ctTable', 'invite', 'trEval', 'starUp', 'shipEnd', 'prod', 'trQuit']), wkOld = () => !!(window.__NOTUT && !window.__WK), wkS = () => S.wk || (S.wk = { n: 0, last: S.day, sum: 0 });
 /* เรื่องที่แค่บอกให้รู้ */
@@ -18488,11 +18501,11 @@ function rwWhy() { const W = S.rw, b = Math.min(...W.r), up = W.up[0], dn = W.dn
 function rwEnd() { const W = S.rw, b = Math.min(...W.r), e = W.r[W.r.length - 1]; W.end = 1; flNews('เพลง', '“' + W.t + '” ครบเจ็ดวัน จบ' + rwN(e), 'สูงสุด' + rwN(b) + ' ' + rwWhy(), e <= W.r[0] ? 2 : 0); }
 /* ---------- บทที่ทยอยเปิด ---------- */
 const CHAP = [
-  ['บทที่ 1', 'บ้าน เพลง และงาน', '', () => 1], ['บทที่ 2', 'ออกถนน', 'tour', () => !!(S.flags.tourHi || Object.keys((S.map || {}).st || {}).length || S.songs.length && S.day >= 17)], ['บทที่ 3', 'แฟนเริ่มจับคู่', 'ship', () => S.day >= 27 && activeKids().length > 1], ['บทที่ 4', 'ย่านนี้มีเจ้าถิ่น', 'town', () => S.day >= 38], ['บทที่ 5', 'รายการที่ทุกคนพูดถึง', 'surv', () => S.day >= 46 || S.surv.history.length > 0], ['บทที่ 6', 'แผ่นแรกของบ้าน', 'alb', () => S.songs.length >= 2 && S.day >= 58 || !!(S.albs && S.albs.length)]
+  ['บทที่ 1', 'บ้าน เพลง และงาน', '', () => 1], ['บทที่ 2', 'ออกถนน', 'tour', () => !!(S.flags.tourHi || Object.keys((S.map || {}).st || {}).length || S.songs.length && S.day >= 17)], ['บทที่ 3', 'แฟนเริ่มจับคู่', 'ship', () => S.day >= 27 && activeKids().length > 1], ['บทที่ 4', 'ย่านนี้มีเจ้าถิ่น', 'town', () => S.day >= 38], ['บทที่ 5', 'รายการที่ทุกคนพูดถึง', 'surv', () => S.day >= SURV_FROM || S.surv.history.length > 0], ['บทที่ 6', 'แผ่นแรกของบ้าน', 'alb', () => S.songs.length >= 2 && S.day >= 58 || !!(S.albs && S.albs.length)]
 ];
-UNLOCKS.push(['ship', 'แท็บเรือ', CHAP[2][3], 'joy', 'เปิดวันที่ 27 ให้คนรู้จักทั้งวงก่อน', 'แฟนเริ่มจับคู่คนในบ้านแล้ว ดูได้ในหน้าแฟนคลับ'], ['surv', 'Survival', CHAP[4][3], 'som', 'เปิดวันที่ 46', 'รายการ Survival เริ่มหาคนแล้ว เขาจะติดต่อมาเอง'], ['alb', 'อัลบั้ม', CHAP[5][3], 'joy', 'เปิดเมื่อมีสองเพลง และหลังวันที่ 58', 'มีเพลงพอจะเรียงเป็นแผ่นได้แล้ว อยู่ในหน้าเพลง']);
+UNLOCKS.push(['ship', 'แท็บเรือ', CHAP[2][3], 'joy', 'เปิดวันที่ 27 ให้คนรู้จักทั้งวงก่อน', 'แฟนเริ่มจับคู่คนในบ้านแล้ว ดูได้ในหน้าแฟนคลับ'], ['surv', 'Survival', CHAP[4][3], 'som', 'เปิดวันที่ 36', 'รายการ Survival เริ่มหาคนแล้ว เขาจะติดต่อมาเอง'], ['alb', 'อัลบั้ม', CHAP[5][3], 'joy', 'เปิดเมื่อมีสองเพลง และหลังวันที่ 58', 'มีเพลงพอจะเรียงเป็นแผ่นได้แล้ว อยู่ในหน้าเพลง']);
 const chLock = id => !!(S && S.ch2 && FL().open && !FL().open[id] && !(window.__NOTUT && !window.__LOCK));
-{ const b0 = opBegin; opBegin = (...a) => { const r = b0(...a); S.ch2 = 1; try { planInvite(S.surv, 1, 46, 58); } catch (e) { console.warn(e); } return r; };
+{ const b0 = opBegin; opBegin = (...a) => { const r = b0(...a); S.ch2 = 1; try { survFirst(S.surv); } catch (e) { console.warn(e); } return r; };
   const s0 = fanSpark; fanSpark = (a, b, n) => chLock('ship') ? undefined : s0(a, b, n); const a0 = albOpen; albOpen = () => !chLock('alb') && a0();
   const f0 = flOpen; flOpen = () => { const O = FL().open; if (O && !S.ch2) ['ship', 'surv', 'alb'].forEach(i => { if (!O[i]) O[i] = S.day; }); const b = O ? Object.keys(O) : []; const r = f0(); if (O && S.ch2) CHAP.forEach((c, i) => { if (c[2] && O[c[2]] && !b.includes(c[2]) && S.day > 1) { S.chN = i; S.chD = S.day; } }); return r; }; }
 /* ---------- เรื่องร้อนทั้งหมด ในหน่วยเดียว ---------- */
@@ -19759,7 +19772,7 @@ function drawPick(fresh) {
   const D = SV(), a = UI.apply, sc = $('#root .scroll'), top = sc && !fresh ? sc.scrollTop : 0;
   Object.keys(a).forEach(id => { const k = kidById(+id); if (!k || k.away || !consents(k) || !okSide(k)) delete a[id]; });
   const ids = Object.keys(a), cost = ids.length * CFG.surv.fee;
-  setRoot(`<div style="padding:calc(10px + env(safe-area-inset-top)) 14px 6px"><div class="tiny mint">“${D.meta.show}” · ส่งได้ไม่เกิน ${BAL.survival.maxSend} คน</div><h2 class="disp">ใครจะไป</h2><div class="row wrap" style="margin:3px 0"><span class="pill" style="background:${sideOf().c};color:#3a283d;font-weight:900">${sideOf().full}</span><span class="tiny muted">${sideOf().when ? 'ฉาย' + sideOf().when + ' ปีละครั้ง ส่งได้เฉพาะคนที่ลงฝั่งนี้' : ''}</span></div><div class="small muted">${levelText()}</div></div><div class="scroll">${fmtHtml(seaFmt())}
+  setRoot(`<div style="padding:calc(10px + env(safe-area-inset-top)) 14px 6px"><div class="tiny mint">“${D.meta.show}” · ส่งได้ไม่เกิน ${BAL.survival.maxSend} คน</div><h2 class="disp">ใครจะไป</h2><div class="row wrap" style="margin:3px 0"><span class="pill" style="background:${sideOf().c};color:#3a283d;font-weight:900">${sideOf().full}</span><span class="tiny muted">${sideOf().when ? 'ส่งได้เฉพาะคนที่ลงฝั่งนี้' : ''}</span></div><div class="small muted">${levelText()}</div></div><div class="scroll">${fmtHtml(seaFmt())}
     ${sideKids().filter(k => !k.away).map(k => { const on = a[k.id], ok = consents(k); return `<div class="tk col ${on ? 'sel' : ''}" style="gap:7px;border:2.5px solid ${k.light}"><button class="row" style="text-align:left" data-a="applyWho" data-x="${k.id}">${av(k.look, '', on ? 'happy' : '')}<div class="grow"><b>${esc(k.n)}</b><div class="tiny muted">${k.s.map((s, i) => SKN[i] + ' ' + Math.floor(s)).join(' · ')}</div></div><span class="chip ${on ? 'on' : ''}">${!ok ? 'ยังไม่พร้อม' : on ? 'ไป ✓' : 'ชวน'}</span></button>
       ${!ok ? `<div class="small">“ยังไม่อยากไปจริงๆ พี่” <span class="muted">(ต้องไว้ใจ 40 หรือใจ 60)</span></div><button class="btn ghost sm" data-a="talk" data-x="${k.id}" ${k.talked === S.surv.season ? 'disabled' : ''}>นั่งคุยกันก่อน</button>` : on ? `<div class="small"><b>ภาพแรกที่คนดูจะจำ</b></div>${knHint('surv')}<div class="row wrap">${D.images.map(im => `<button class="chip ${on === im.id ? 'on' : ''}" data-a="applyImg" data-x="${k.id}:${im.id}">${im.name}</button>`).join('')}</div><div class="tiny">${D.images.find(i => i.id === on).rule} · ${imageFit[on](k) ? '<span class="mint">ตรงตัวจริง</span>' : '<span class="gold">เกินจริง: แรงตอนต้น แตกตอนท้าย</span>'}</div>` : ''}</div>`; }).join('')}</div>
     <div class="foot"><button class="btn ghost" data-a="pickLater">ไว้ก่อน</button><button class="btn gold grow" data-a="applyGo" ${ids.length && S.money >= cost ? '' : 'disabled'}>${ids.length ? 'ประทับตรา ' + ids.length + ' คน (' + baht(cost) + ' ฿' + (S.surv.state === 'open' ? ' + ' + pxC('svjoin', 'm') + ' Capital' : '') + ')' : 'เลือกอย่างน้อยหนึ่งคน'}</button></div>`);
@@ -22309,7 +22322,11 @@ ACTIONS.fameOpen = id => {
 QUEUE.fameUp = q => { const g = groupById(q.g), F = FAME[q.lv]; if (!g) return false; SND.play('star'); flash(F.c); buzz([40, 40, 40, 40, 160]); openModal(`<div class="tiny" style="color:${F.c};font-weight:900">ความดังขึ้นระดับ ${q.lv + 1}</div><h2 class="disp">${esc(g.name)}</h2>${stageCanvas(208, 120)}<div class="center"><span class="fmbadge" style="--fc:${F.c};font-size:17px">${F.n}</span></div><div class="tk cream">${F.d}</div><div class="tk small"><b class="mint">ปลดล็อก</b> ${F.k}</div><b>ใช้จังหวะนี้ทำอะไร</b>${FAME_USE.map((u, i) => `<button class="tk" style="width:100%;text-align:left;padding:10px 12px" data-a="fameUse" data-x="${i}"><b>${u[0]}</b><div class="tiny muted">${u[1]}</div></button>`).join('')}`, teamStage('final', g.members.map(kidById).filter(Boolean).map(k => k.look), { h: 120, crowd: 1, confetti: true, pose: 'cheer', title: g.name })); };
 ACTIONS.fameUse = i => { const q = S.queue[0]; if (!q || q.kind !== 'fameUp') return closeModal(); const g = groupById(q.g), out = g ? fameUse(g, +i) : []; S.queue[0] = { kind: 'info', title: FAME_USE[+i][0], text: FAME_USE[+i][2] + ' · ' + out.join(' · ') }; saveGame(); closeModal(); processQueue(); };
 /* บอกให้รู้ว่าอะไรทำให้รายการ Survival โทรมา */
-const survHint = () => { const v = S.surv, D = SV().meta.show; if (v.state !== 'open' || v.entrants.length || v.invited) return ''; if (!v.ready && !v.history.length) return `<div class="tk small">รายการ Survival “${D}” ${survSongDay() ? `จะติดต่อมาหลังเพลงแรกออกครบสองสัปดาห์ เด็กฝึกก็ไปได้ · อีก <b class="gold">${Math.max(1, survSongDay() - S.day)} วัน</b>` : 'จะติดต่อมาหลังเราปล่อยเพลงแรกครบสองสัปดาห์ · <b class="gold">เพลงแรกฟรี ครูจอยกำลังหาห้องอัดให้</b>'}<br><span class="muted">ต้นปีเป็นซีซันชาย ปลายปีเป็นซีซันหญิง ฝั่งละครั้งต่อปี</span></div>`; const q = sideOf(v), n = sideKids().length; return `<div class="tk small" style="border:2.5px solid ${q.c}">รอบถัดไปของ “${D}” คือ <b style="color:${q.c}">${q.full}</b> ราว${sideWhen(v)}<br><span class="mint">ไม่ต้องมีเพลงใหม่ ถึงเวลาแล้วจะมีคนโทรมาเอง</span><br><span class="${n ? 'muted' : 'red'}">${n ? 'ในค่ายลงได้ ' + n + ' คน' : 'ในค่ายยังไม่มีใครลงฝั่งนี้ได้ ลองเปิดออดิชันก่อนถึงวันนั้น'}</span></div>`; };
+const survHint = () => {
+  const v = S.surv, D = esc(SV().meta.show); if (v.state !== 'open' || v.entrants.length || v.invited) return ''; const box = (c, a, b, x) => `<div class="tk" style="border:2.5px solid ${c}"><b>${a}</b><div class="small muted">${b}</div>${x || ''}</div>`, btn = (a, t) => `<button class="btn gold sm block" data-a="${a}" style="margin-top:8px">${t}</button>`;
+  const w = survCallWhy(), n = Math.max(1, v.inviteDay - S.day), c = sideKids().length ? sideOf(v).c : '#ffc23d'; if (!v.ready && !v.history.length) return box(c, 'รายการ Survival “' + D + '”', w);
+  return box(c, 'Survival จะโทรมาอีกราว ' + n + ' วัน', '“' + D + '” ส่งเด็กไปแข่งได้ไม่เกินสามคน เด็กฝึกก็ไปได้', w ? `<div class="small gold" style="margin-top:5px">${n > 1 ? w : ''}</div>` : btn('survCall', 'ไม่รอแล้ว โทรหาคุณวีเลย'));
+};
 /* ==================================================================
  * พิธีเปิดการ์ดออดิชัน: ประตูเวทีที่ต้องชาร์จ มีจังหวะหลอก แล้วเปิดทีละใบ
  * คนสามดาวขึ้นไปมีฉากเปิดตัว: 12 โลก × สีแสงประจำตัว × ท่าเข้าฉาก 5 แบบ ใช้ซ้ำได้แต่หน้าตาไม่ซ้ำกัน
@@ -24932,6 +24949,7 @@ QUEUE.torchHi = () => { const s = torSr().find(s => torJr(s).length); if (!s || 
 QUEUE.torch = () => { const T = S.torch; if (!T) return false; const s = kidById(T.sr), j = kidById(T.jr), X = { s: s.n, j: j.n }; if (T.s > 3) { const P = Math.round(clamp(T.p)); SND.play('win'); openModal(`<div class="tiny gold">ส่งไม้ต่อครบสี่คืน ความราบรื่น ${P}%</div><h2 class="disp">แล้ว ${esc(s.n)} จะไปทางไหน</h2>${pthBox(30)}${Object.entries(TR_ROLE).map(([k, r]) => `<button class="tk" style="width:100%;text-align:left" data-a="torRole" data-x="${k}"><b>${r[0]}</b><br><span class="small muted">${r[1]}</span></button>`).join('')}`); return pthCv('e_fest', [j.look, s.look], { conf: 1 }); }
   const e = TORCH[T.s]; SND.play('bell'); openModal(`<div class="tiny gold">ส่งไม้ต่อ คืนที่ ${T.s + 1} จาก 4</div><h2 class="disp">${e.t}</h2>${pthBox(32)}<div class="tk cream">${tx(e.x, X)}</div>${e.o.map((o, i) => { const [d, h] = torOdd(T, o[1]); return `<button class="btn ${i ? '' : 'gold'} block b2" data-a="torPick" data-x="${i}" ${o[1] === 'cash' && S.money < torCost() ? 'disabled' : ''}>${tx(o[0], X)}<br><span class="tiny">ราบรื่น +${d} · ${h}</span></button>`; }).join('')}<div class="small muted center">ตอนนี้ราบรื่น ${Math.round(clamp(T.p))}% ยิ่งสูง รุ่นน้องยิ่งได้แฟนมาก</div>`); pthCv(['e_songk', 'e_fest', 'e_mall', 'e_count'][T.s], [s.look, j.look]); };
 Object.assign(ACTIONS, {
+  survCall: () => { if (!survCall()) { SND.play('fail'); return toast(survCallWhy()); } SND.play('bell'); buzz([60, 80, 60]); saveGame(); render(); toast('คุณวีรับสายตั้งแต่กริ๊งแรก บอกว่าพรุ่งนี้จะโทรมาคุยยาวๆ'); },
   torHiGo: () => { S.queue.shift(); saveGame(); torDraw(); }, torchOpen: () => { UI.speed = 0; pth(); if (S.torch) { const s = kidById(S.torch.sr), j = kidById(S.torch.jr); if (s && j) return toast(s.n + ' กำลังส่งไม้ให้ ' + j.n + ' คืนต่อไปอีก ' + Math.max(1, S.torch.next - S.day) + ' วัน'); } torDraw(); },
   torSel: v => { const [a, x] = v.split('|'); TRU[a] = +x; if (a === 's') TRU.j = 0; SND.play('tap'); const t = $('#sheet').scrollTop; torDraw(); $('#sheet').scrollTop = t; },
   torStart: () => { if (S.torch || !kidById(TRU.s) || !kidById(TRU.j)) return; S.torch = { sr: TRU.s, jr: TRU.j, s: 0, p: 6, next: S.day + 1 }; SND.play('stamp'); saveGame(); closeModal(); render(); toast('คืนแรกคือพรุ่งนี้'); processQueue(); },
@@ -24945,6 +24963,10 @@ Object.assign(ACTIONS, { pathOpen: () => { UI.speed = 0; const P = pth(), now = 
 { const a0 = ACTIONS.aimOpen; ACTIONS.aimOpen = at => { a0(at); if (at === 'bill') return; const b = document.querySelector('#sheet #billBox'), n = pthNow(); if (b) b.insertAdjacentHTML('beforebegin', `<button class="tk row" style="width:100%;text-align:left;border:2.5px solid ${n ? n[5] : '#63dab4'}" data-a="pathOpen"><span class="grow"><span class="tiny muted">เส้นทางค่าย</span><br><b>${n ? n[1] : 'ผ่านครบทุกบทแล้ว'}</b>${n ? `<br><span class="small muted">${n[2]}</span>` : ''}</span><span class="gold">ดู ›</span></button>`); };
   const v0 = VIEWS.home; VIEWS.home = () => { const h = v0(); if (!S.started || !S.kids.length || S.day < 8) return h; const n = pthNow(), T = S.torch, s = T && kidById(T.sr), j = T && kidById(T.jr); return h + (s && j ? `<div class="tk small">ส่งไม้ต่อ ${esc(s.n)} ให้ ${esc(j.n)} คืนที่ ${Math.min(4, T.s + 1)} อีก ${Math.max(0, T.next - S.day)} วัน</div>` : '') + `<div class="row"><button class="btn ghost grow" data-a="pathOpen">เส้นทางค่าย</button><button class="btn ghost grow" data-a="ctList">แฟ้มสัญญา</button></div>`; };
   const k0 = ACTIONS.kid; ACTIONS.kid = id => { k0(id); const k = kidById(+id), t = $('#sheet .tb'); if (!k || !t || !S.started) return; const l = Math.max(0, ctLeft(k)); t.insertAdjacentHTML('beforeend', `<tr><td>สัญญาเหลือ</td><td class="${l <= 60 ? 'gold' : ''}">${l} วัน${k.cn.grp ? ' เฉพาะงานวง' : ''}</td></tr><tr><td>ช่วงของอาชีพ</td><td>${phTag(k)}</td></tr>${k.cn.pr ? `<tr><td>เรารับปากไว้</td><td>${CT_PR[k.cn.pr][0]}</td></tr>` : ''}`); if (l <= 60 && !k.away) t.insertAdjacentHTML('afterend', `<button class="btn gold block" data-a="ctOpen" data-x="${k.id}">เปิดโต๊ะสัญญา</button>`); }; }
+
+/* Survival ต้องเห็นได้โดยไม่ต้องเปิดแผงข้างล่าง: อยู่ใน "ต้องทำ" และบนสุดของหน้างาน */
+{ const t0 = todoL; todoL = () => { const o = t0(), v = S.surv; if (!S.started || v.state !== 'open' || v.entrants.length || chLock('surv')) return o; const n = v.inviteDay - S.day; if (v.invited) { if (!o.some(x => x.a === 'openPick')) o.push({ k: 'svPick', u: 3, t: 'ส่งรายชื่อไป Survival', x: 'เหลือ ' + Math.max(0, v.pickBy - S.day) + ' วัน เลยแล้วที่ว่างไปอยู่กับค่ายอื่น', b: 'เลือกคน', a: 'openPick', v: '' }); } else if (!survCallWhy() && (n <= 10 || !v.history.length)) o.push({ k: 'svCall', u: 2, t: 'Survival กำลังหาคน', x: 'จะโทรมาอีกราว ' + n + ' วัน หรือโทรไปหาเขาก่อนก็ได้', b: 'โทรหาคุณวี', a: 'survCall', v: '' }); return o.sort((a, b) => b.u - a.u); };
+  const j0 = VIEWS.job; VIEWS.job = () => { const h = j0(), v = S.surv; return (v.state === 'open' && !chLock('surv') ? (v.invited || v.entrants.length ? showStrip() : survHint()) : '') + h; }; }
 /* ==================================================================
  * ฉากใหญ่: เรื่องในคิว คืนออนแอร์ บัตรคะแนน ฉากจบ และลูปหลัก
  * ================================================================== */
